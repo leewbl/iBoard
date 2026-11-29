@@ -26,6 +26,8 @@ For a new required regression, the plan's `tdd.criterion` names the exact accept
 
 For a new required standalone regression, use constant red and green messages in the test source. Node can print the actual value separately. On an ordinary new workspace-mode bug task, if a planned test constructs its message dynamically or its two markers contain one another, the planner gets one read-only correction before the first run. The original criterion, test path and plan commands remain bound.
 
+If the planner returns a complete strict bug plan followed by a “Plan summary” paragraph, the coordinator can ask it once, read-only, to confirm the digest of the original proposal. The recorded plan and its commands still have to pass the ordinary checks. An ambiguous second proposal, changed criterion or failed confirmation leaves the task paused.
+
 If the impact assessment cites an ineligible report ID, the reviewer gets one opportunity to reassess the same evidence on the same candidate. A second invalid citation stops verification. Both responses are retained.
 
 OpenClaw discovers native tests through its configured project selectors. The standalone script uses the dedicated iBoard gate. Register a standalone script with the project's own tooling if it should run in future routine checks.
