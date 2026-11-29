@@ -24,3 +24,13 @@ Read `artifacts/report.md` before presenting a chart. Report the violated rule, 
 Exit 0 is a completed check with no reported violation. Exit 1 retains a counterexample as evidence. Exit 2 indicates that the check could not produce a verdict. Use `result.json` and `execution.json` to audit the tool, input hashes, exported files, exit and container cleanup. For a model of real software, replay a witness against the actual entry point before claiming a product defect.
 
 The engine source and MIT license are in [vendor](vendor/). See [provenance](PROVENANCE.md) for its version and the changes around it.
+
+## Render retained Mermaid files
+
+To export one or more existing diagrams, run from the plugin root with the local Pele 1.9.0 archive used for image preparation:
+
+```sh
+python3 -m workbench.statechart render states.mmd counterexample.mmd --pele-archive /path/to/pele-1.9.0.tgz
+```
+
+Each successful chart produces a sibling SVG with the same basename. The JSON report gives the source and output hashes. For a Pele parse error it returns the original Mermaid text and the diagnostic. The batch continues with the other charts and exits 1 if any failed. A failed export leaves any previous SVG untouched. This command uses Node and a checksum-verified local archive on the host. It requires neither Java nor a running Docker engine. Use `check` for a model verdict.

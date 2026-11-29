@@ -133,7 +133,7 @@ def _write_files(root, files):
 
 def _engine():
     source = SKILL / 'vendor'
-    files = {'run-statechart.mjs': refactor._read(SKILL / 'run-statechart.mjs', TEXT_LIMIT)}
+    files = {name: refactor._read(SKILL / name, TEXT_LIMIT) for name in ('run-statechart.mjs', 'render-chart.mjs')}
     expected = json.loads(refactor._read(SKILL / 'vendor-files.json', 16_000))
     seen = {path.relative_to(source).as_posix() for path in source.rglob('*') if path.is_file()}
     if seen != set(expected):
@@ -208,6 +208,51 @@ def run(*, spec, config=None, view=None, support=(), image, out, seconds=180, me
     return report
 
 
+def render(charts, *, pele_archive, seconds=60):
+    """Render previously exported Mermaid without running the model checker again."""
+    remaining = refactor._deadline(seconds)
+    outputs = []
+    with TemporaryDirectory(prefix='iboard-pele-') as directory:
+        root = Path(directory)
+        archive = root / 'pele.tgz'
+        digest = _freeze_archive(pele_archive, archive, 'sha512', 20_000_000)
+        if base64.b64encode(digest.digest()).decode() != PELE_SHA512:
+            raise ValueError('renderer archive does not match the pinned Pele 1.9.0 checksum')
+        _command(['tar', '-xf', str(archive), '-C', str(root)], timeout=remaining())
+        for chart in charts:
+            source = Path(chart).expanduser().absolute()
+            row = {'source': str(source), 'outcome': 'failed'}
+            outputs.append(row)
+            try:
+                if source.suffix != '.mmd':
+                    raise ValueError('expected a Mermaid .mmd file')
+                data = refactor._read(source, TEXT_LIMIT)
+                row['source_sha256'] = refactor._digest(data)
+                mermaid = data.decode('utf-8')
+                run = subprocess.run(['node', str(SKILL / 'render-chart.mjs'), str(root / 'package')],
+                                     input=data, capture_output=True, timeout=remaining(),
+                                     env={'PATH': os.environ['PATH']}, cwd=root)
+                if run.returncode:
+                    row.update(error=run.stderr.decode('utf-8', errors='replace').strip()[:4000], mermaid=mermaid)
+                    continue
+                svg = run.stdout
+                if b'<svg' not in svg[:1000] or b'</svg>' not in svg[-100:]:
+                    raise ValueError('renderer produced no complete SVG')
+                dest = source.with_suffix('.svg')
+                if dest.is_symlink() or (dest.exists() and not dest.is_file()):
+                    raise ValueError('SVG destination must be a regular file')
+                with TemporaryDirectory(prefix='.iboard-render-', dir=dest.parent) as stage:
+                    staged = Path(stage) / dest.name
+                    staged.write_bytes(svg)
+                    if cli.digest(source) != row['source_sha256']:
+                        raise ValueError('Mermaid input changed while rendering')
+                    os.replace(staged, dest)
+                row.update(outcome='rendered', svg=str(dest), svg_sha256=refactor._digest(svg))
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                row['error'] = str(error)
+    return {'renderer': 'Pele 1.9.0', 'charts': outputs}
+
+
 def main(argv=None):
     cli_parser = argparse.ArgumentParser(description=__doc__)
     commands = cli_parser.add_subparsers(dest='mode', required=True)
@@ -215,6 +260,10 @@ def main(argv=None):
     for option in ('base-image', 'java-archive', 'tlc-jar', 'pele-archive'):
         build.add_argument(f'--{option}', required=True)
     build.add_argument('--seconds', type=int, default=300)
+    export = commands.add_parser('render', help='Render existing .mmd charts beside their sources')
+    export.add_argument('charts', nargs='+')
+    export.add_argument('--pele-archive', required=True)
+    export.add_argument('--seconds', type=int, default=60)
     check = commands.add_parser('check', help='Model-check and export evidence in a fresh offline container')
     check.add_argument('spec')
     check.add_argument('--config')
@@ -228,6 +277,10 @@ def main(argv=None):
     args = vars(cli_parser.parse_args(argv))
     mode = args.pop('mode')
     try:
+        if mode == 'render':
+            report = render(**args)
+            print(json.dumps(report, ensure_ascii=False))
+            return 0 if all(row['outcome'] == 'rendered' for row in report['charts']) else 1
         report = prepare(**args) if mode == 'prepare' else run(**args)
     except refactor.ERRORS as error:
         cli_parser.error(str(error))

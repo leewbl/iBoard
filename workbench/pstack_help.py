@@ -387,6 +387,10 @@ SCENARIOS = {
         'skills/maintain-formal-verification-skill/SKILL.md', 'formal_verify maintain',
         'Commit review, as-installed result, new verification, negative control and a separate diff',
         'An independently reproduced witness is required to report a product bug.'),
+    'render-statechart': Scenario(
+        'Render retained Mermaid charts with model-checking marks', 'skills/statechart/references/render.md',
+        'skills/statechart/SKILL.md#render-retained-mermaid-files', 'statechart render',
+        'Sibling SVG and content hashes per chart, or the original Mermaid text and renderer diagnostic'),
     'draw-statechart': Scenario(
         'Model-check a TLA+ specification and draw shortest violation paths', 'skills/statechart/SKILL.md',
         'skills/statechart/SKILL.md', 'statechart check',
