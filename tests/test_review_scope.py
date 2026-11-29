@@ -18,6 +18,28 @@ class ReviewScopeTests(unittest.TestCase):
         subprocess.run(['git', '-C', str(self.f.workspace), 'add', 'code.txt'], check=True)
         subprocess.run(['git', '-C', str(self.f.workspace), 'commit', '-qm', 'candidate'], check=True)
 
+    def test_entrypoints_share_identical_content_but_keep_each_revision_and_role(self):
+        source = '// original review driver\n' * 550
+        self.commit(source)
+        workspace = self.f.workspace
+        base = autopilot.cli.sha(workspace, 'HEAD')
+        (workspace / 'product.txt').write_text('candidate product change')
+        subprocess.run(['git', '-C', str(workspace), 'add', 'product.txt'], check=True)
+        subprocess.run(['git', '-C', str(workspace), 'commit', '-qm', 'fix product'], check=True)
+        plan = {role: {'command': ['node', '/app/code.txt', role]}
+                for role in ('reproduction', 'resolution', 'tests')}
+        for candidate_source in (source, source + '// different assertion\n'):
+            if candidate_source != source:
+                self.commit(candidate_source)
+            head = autopilot.cli.sha(workspace, 'HEAD')
+            context = autopilot._review_scripts(workspace, base, head, plan, kind='bug', surface='non-ui')
+            for role, version, body in (('reproduction', base, source), ('resolution', head, candidate_source),
+                                        ('tests', head, candidate_source)):
+                digest = hashlib.sha256(body.encode()).hexdigest()
+                self.assertIn(f'{role} SCRIPT code.txt AT {version} SHA256 {digest}', context)
+            self.assertEqual(context.count(source), len({source, candidate_source}))
+            self.assertIn(candidate_source, context)
+
     def test_large_source_uses_real_read_only_adapter_and_records_accurate_scope(self):
         self.commit('SOURCE MUST BE READ VIA TOOLS\n' * 5000)
         result = {'exit_code': 0, 'timed_out': False,

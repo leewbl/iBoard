@@ -23,6 +23,22 @@ Modes:
 
 Each mode records stage observation, acquisition, release, readiness and process exit as timestamped `IBOARD_LOCK_EVENT` records, then emits `IBOARD_LOCK_RESULT`. It attempts bounded child cleanup; unconfirmed cleanup fails the run. Run baseline and candidate modes separately, serially, with no host port publication and no production mounts.
 
+## Gateway probes for adaptive cause search
+
+Use the same committed driver in both isolated OpenClaw source trees and their source-verified images. The first argument is the only difference between the trigger and the controls. Reproduction and resolution both run `probe-trigger`. On the historical baseline it can emit `REAL_LOCK_FAILURE_PASS` after a verified fatal lock error and spontaneous nonzero Gateway exit. On the candidate it can emit `REAL_LOCK_RECOVERY_PASS` after real worker reconciliation retries, lock release, and HTTP readiness. Both are successful observations of the harness and return 0.
+
+| Control | State around the worker startup stage | Healthy marker |
+| --- | --- | --- |
+| `probe-released` | Acquire an actual write lock on the worker database and roll it back before the first observed workspace attempt. | `GATEWAY_READY_AFTER_PRE_RELEASE` |
+| `probe-other` | Hold a real write transaction on a separate SQLite file through the observation. | `GATEWAY_READY_WITH_SEPARATE_WRITER` |
+| `probe-no-lock` | Observe normal worker reconciliation without a fixture writer. | `GATEWAY_READY_WITH_NO_FIXTURE_LOCK` |
+
+A healthy control proves the same worker stage and Gateway startup reached HTTP 200 without a fatal lock decision or a target lock-contention diagnostic. A spontaneous application exit after reaching the workspace path is recorded as `GATEWAY_CONTROL_STARTUP_REJECTED` with exit 3. The original logs still need independent assessment before attributing that outcome to a hypothesis. Missing observations, cgroup OOM and harness errors return 1 and do not count as a declared outcome.
+
+The [root-cause workflow](../../skills/bug-cause/SKILL.md) can use these outcomes in a frozen prediction matrix. A container-level memory cap and a Node heap cap may be needed on a small Docker VM. Apply identical settings to both images, record them, and treat a memory or deadline failure as inconclusive.
+
+## Lock and process evidence
+
 The first matching fatal startup lock log is separately timestamped as `fatal-startup-lock-failure`, including whether the transaction was still held. Baseline compares this decision time to lock release, not the later process-exit time. Persistent mode still holds the lock until spontaneous exit; neither mode may count harness-initiated termination as the application's failure.
 
 The fatal parser recognizes both the source message `gateway sidecars failed to start:` and the formatted subsystem output `[gateway] sidecars failed to start:`, as well as the later CLI summary. Parser tests can additionally inspect a previously saved transcript with `IBOARD_CAPTURED_LOCK_LOG=/path/to/run.log node --test examples/openclaw-186875/startup-lock-log.test.mjs`. This checks that the earliest formatted fatal decision is observed during the lock-held interval; it never changes the archived run's result. Any harness correction requires new baseline and candidate runs using the same corrected script.

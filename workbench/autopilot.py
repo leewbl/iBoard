@@ -695,6 +695,7 @@ def _review_scripts(workspace, base, head, plan, *, kind, surface, compare_featu
     if surface == 'ui':
         targets.append(('screenshot', head))
     context = []
+    sources = {}
     for name, commit in targets:
         command = plan[name]['command']
         if (len(command) >= 2 and command[0] in ('node', 'python3', 'sh', 'bash')
@@ -713,7 +714,11 @@ def _review_scripts(workspace, base, head, plan, *, kind, surface, compare_featu
         elif len(result.stdout) > 30000:
             raise AutopilotError(f'{name} entrypoint exceeds independent review limit')
         else:
-            context.append(f'{name} SCRIPT {relative} AT {commit}:\n' + result.stdout.decode('utf-8', errors='replace'))
+            digest = hashlib.sha256(result.stdout).hexdigest()
+            context.append(f'{name} SCRIPT {relative} AT {commit} SHA256 {digest}')
+            sources[digest] = result.stdout
+    for digest, body in sources.items():
+        context.append(f'SCRIPT CONTENT SHA256 {digest}:\n' + body.decode('utf-8', errors='replace'))
     return '\n'.join(context)
 
 
