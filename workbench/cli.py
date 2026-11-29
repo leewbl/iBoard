@@ -301,6 +301,12 @@ def evidence_gate(data, expected):
             issues.append(str(error))
     if data.get('require_regression') and data.get('regression_test') is None:
         issues.append('required focused regression test is missing')
+    elif 'regression_policy' in data:
+        from workbench import delivery
+        try:
+            delivery._independent_verification(data, target)
+        except delivery.DeliveryError as error:
+            issues.append(str(error))
     if data.get('require_regression') or data.get('regression_test') is not None:
         required.update(('tdd-red', 'tdd-green'))
     required.add('screenshot' if data['surface'] == 'ui' else 'runtime-log')

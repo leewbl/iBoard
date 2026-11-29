@@ -18,8 +18,8 @@ class ReplayError(ValueError):
 ERRORS = (*autonomous_run.ERRORS, local_gate.LocalGateError, stack_rebase.RebaseError)
 CONTRACT_FIELDS = ('id', 'kind', 'surface', 'source', 'original_source', 'implementer', 'started_at',
                    'limits', 'iterations', 'criteria', 'criterion_changes', 'impact_review',
-                   'required_ci_workflows', 'require_regression', 'regression_settings', 'regression_test', 'publish_only',
-                   'root_cause', 'coverage_swarm', 'model_profile', 'intent_review')
+                   'required_ci_workflows', 'require_regression', 'regression_policy', 'regression_settings',
+                   'regression_test', 'publish_only', 'root_cause', 'coverage_swarm', 'model_profile', 'intent_review')
 
 
 def _regular(path):
@@ -72,6 +72,9 @@ def _snapshot(task, data, stage, state, member):
         raise ReplayError('original local acceptance no longer passes: ' + '; '.join(problems))
     review = delivery._independent_verification(data, head, destination=member['destination'])
     plan = state['plan']
+    if 'regression_policy' in data and (state.get('regression_policy') != data['regression_policy']
+                                        or plan.get('tdd') != data.get('regression_test')):
+        raise ReplayError('the retained regression plan differs from the reviewed acceptance contract')
     required = ['resolution', 'tests'] + (['reproduction'] if data['kind'] == 'bug' else [])
     if data['surface'] == 'ui':
         required.append('screenshot')
@@ -169,6 +172,8 @@ def _prepare(root, original, old, old_state, stage, binding):
     if data.get('require_regression'):
         state['require_regression'] = True
         state['regression_settings'] = data['regression_settings']
+        if 'regression_policy' in data:
+            state['regression_policy'] = data['regression_policy']
     if data.get('model_profile') is not None:
         model_profiles.intake(child, data, stage)
         state['model_profile'] = data['model_profile']

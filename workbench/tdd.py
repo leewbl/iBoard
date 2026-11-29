@@ -10,6 +10,15 @@ from workbench import cli, local_vitest
 
 COMMAND = ['node', '/workbench-regression/check.mjs']
 VITEST = 'openclaw-vitest'
+CRITERION_POLICY = 'criterion-v1'
+CRITERION_INSTRUCTION = (
+    'Inside tdd include "criterion": the exact ID of the acceptance criterion for the original fault. '
+    'Use short constant markers that appear literally in the source, including the assertion message. '
+    'For example, assert.equal(actual, expected, "PARTIAL_MINUTE"); copy PARTIAL_MINUTE as the red marker. '
+    'Let the assertion report observed values separately. '
+    'Choose the criterion whose expected user-visible behavior the test assertion directly checks. '
+    'Use this ID for both adapters. If the criteria do not describe the fault, return blocked.'
+)
 KINDS = ('tdd-red', 'tdd-green')
 REPORTS = {'TDD_RED': 'tdd-red', 'TDD_GREEN': 'tdd-green'}
 STANDALONE_IMPORT_EXAMPLE = """import { resolve } from 'node:path';
@@ -50,6 +59,10 @@ class RegressionError(cli.WorkbenchError):
     pass
 
 
+class MarkerMismatchError(RegressionError):
+    pass
+
+
 def regression_settings(settings):
     fields = ('image', 'candidate_image', 'source_mode', 'memory_mb', 'build_source_image')
     if not isinstance(settings, dict) or not all(key in settings for key in fields):
@@ -66,6 +79,10 @@ def regression_settings(settings):
 
 
 def require_intake(data, stage):
+    if 'regression_policy' in data or 'regression_policy' in stage:
+        if (data.get('regression_policy') != CRITERION_POLICY or stage.get('regression_policy') != CRITERION_POLICY
+                or data.get('require_regression') is not True):
+            raise RegressionError('focused regression criterion policy differs from the frozen intake')
     if 'require_regression' not in data and 'require_regression' not in stage and 'regression_settings' not in data:
         return False
     if (data.get('require_regression') is not True or stage.get('require_regression') is not True
@@ -108,6 +125,10 @@ def contract(spec):
         raise RegressionError('focused regression must be an object')
     native = spec.get('adapter') == VITEST
     required = {'adapter', 'project', 'path', 'source', 'red', 'test_name'} if native else {'path', 'source', 'red', 'green'}
+    if 'criterion' in spec:
+        required.add('criterion')
+        if not isinstance(spec['criterion'], str) or not re.fullmatch(r'[A-Za-z0-9._-]+', spec['criterion']):
+            raise RegressionError('focused regression criterion must be an exact acceptance criterion ID')
     if set(spec) != required:
         raise RegressionError('focused regression fields do not match its test adapter')
     path, source, red = (spec[key] for key in ('path', 'source', 'red'))
@@ -124,7 +145,7 @@ def contract(spec):
             or red in green or green in red):
         raise RegressionError('focused regression needs distinct bounded red and green markers')
     if red not in source or green not in source:
-        raise RegressionError('focused regression source must contain both markers')
+        raise MarkerMismatchError('focused regression source must contain both markers')
     return spec
 
 
@@ -237,6 +258,47 @@ def matches(report, spec, kind):
     return marker in stdout.splitlines() and spec['red'] not in stderr
 
 
-def validate_citations(assessments):
-    if not any(REPORTS.keys() <= set(assessment['evidence']) for assessment in assessments):
-        raise RegressionError('the criterion for the bug must cite both independent regression runs')
+def require_criterion(data, spec):
+    """Return the preselected acceptance ID, preserving the format of historical unbound tasks."""
+    if 'regression_policy' not in data and (not isinstance(spec, dict) or 'criterion' not in spec):
+        return None
+    if data.get('regression_policy') != CRITERION_POLICY:
+        raise RegressionError('focused regression criterion policy is missing or unsupported')
+    criterion = spec.get('criterion') if isinstance(spec, dict) else None
+    criteria = data.get('criteria')
+    if (not isinstance(criterion, str) or not re.fullmatch(r'[A-Za-z0-9._-]+', criterion)
+            or not isinstance(criteria, list)
+            or not any(isinstance(row, dict) and row.get('id') == criterion for row in criteria)):
+        raise RegressionError('focused regression must name an existing acceptance criterion')
+    return criterion
+
+
+def verify_baseline_review(ref, task_dir, criterion):
+    """Check the original model response against the criterion bound before implementation."""
+    from workbench import autopilot
+
+    path = Path(task_dir) / 'baseline-review-model.json'
+    if (not isinstance(ref, dict) or ref.get('path') != str(path) or path.is_symlink()
+            or not path.is_file()):
+        raise RegressionError('focused regression baseline review receipt is missing or misplaced')
+    try:
+        content = path.read_bytes()
+        if hashlib.sha256(content).hexdigest() != ref.get('sha256'):
+            raise RegressionError('focused regression baseline review receipt changed')
+        raw = json.loads(content)
+        if (not isinstance(raw, dict) or type(raw.get('exit_code')) is not int or raw['exit_code'] != 0
+                or raw.get('timed_out') is not False or not isinstance(raw.get('stdout'), str)):
+            raise RegressionError('focused regression baseline review did not complete')
+        result = autopilot._result(raw['stdout'])
+    except (OSError, ValueError, autopilot.AutopilotError) as error:
+        raise RegressionError('focused regression baseline review is unreadable or invalid') from error
+    if result.get('verdict') != 'PASS' or result.get('regression_criterion') != criterion:
+        raise RegressionError('independent baseline review did not confirm the frozen regression criterion')
+
+
+def validate_citations(assessments, criterion=None):
+    for row in assessments:
+        if (criterion is None or row['id'] == criterion) and REPORTS.keys() <= set(row['evidence']):
+            return
+    name = f' {criterion}' if criterion is not None else ' for the bug'
+    raise RegressionError(f'the criterion{name} must cite both independent regression runs')

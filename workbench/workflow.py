@@ -391,6 +391,7 @@ def run_check(*, task, kind, image, command, timeout, expect_exit, marker, actor
     if cli.git(data['repo'], 'status', '--porcelain', '--untracked-files=all'):
         raise WorkflowError('source worktree must be clean before the check')
     regression = None
+    criterion = None
     required_regression = False
     native = False
     if kind in tdd.KINDS:
@@ -399,6 +400,7 @@ def run_check(*, task, kind, image, command, timeout, expect_exit, marker, actor
         if required_regression:
             tdd.verify_environment(data, kind, source_mode, image, memory_mb, head)
         regression = tdd.contract(data.get('regression_test'))
+        criterion = tdd.require_criterion(data, regression)
         if (data['kind'] != 'bug' or command != tdd.command(regression)
                 or (expect_exit, marker) != tdd.expected(regression, kind)
                 or (head == data['base_commit']) != (kind == 'tdd-red')):
@@ -451,6 +453,8 @@ def run_check(*, task, kind, image, command, timeout, expect_exit, marker, actor
         report = {'error': str(exc), 'exit_code': None, 'cleanup_confirmed': False}
     if native and kind == 'tdd-green' and report.get('regression_input') == 'verified-image':
         report['regression_sha256'] = tdd.digest(regression)
+    if criterion:
+        report['regression_criterion'] = cli.find_criterion(data, criterion)
     observation = None
     if observations is not None:
         observation = matching_observation(observations, report)

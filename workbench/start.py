@@ -389,6 +389,7 @@ def start(*, task_id, repo, issue_file=None, issue_url=None, source=None, kind, 
                 data['impact_review'] = 'runtime-v1'
                 if require_regression:
                     data['require_regression'] = True
+                    data['regression_policy'] = tdd.CRITERION_POLICY
                     data['regression_settings'] = tdd.regression_settings(run_settings)
                 model_reference = model_profiles.snapshot(task, data, selected_profile) if selected_profile else None
                 if require_root_cause:
@@ -454,6 +455,7 @@ def start(*, task_id, repo, issue_file=None, issue_url=None, source=None, kind, 
                     stage['request_digest'] = cli.digest(request)
                 if require_regression:
                     stage['require_regression'] = True
+                    stage['regression_policy'] = tdd.CRITERION_POLICY
                 if require_root_cause:
                     stage['root_cause'] = bug_cause.MODE
                 if coverage is not None:

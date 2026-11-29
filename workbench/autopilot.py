@@ -397,6 +397,26 @@ def _check_spec(plan, name):
     return item
 
 
+def _workspace_plan_command(workspace, command):
+    """Resolve a model's repo-relative script only when the normal runner can verify that exact file."""
+    if len(command) < 2 or command[0].startswith('/'):
+        return command
+    script = command[1]
+    relative = script.removeprefix('./')
+    if (script.startswith(('-', '/')) or not relative.isprintable()
+            or any(part in ('', '.', '..') for part in relative.split('/'))
+            or any(char in relative for char in ':*?[]\\')):
+        return command
+    canonical = [command[0], '/workspace/' + relative, *command[2:]]
+    if not workflow._workspace_command(canonical):
+        return command
+    try:
+        source = workflow._verify_workspace_entry(workspace, canonical)
+    except (workflow.WorkflowError, OSError, RuntimeError):
+        return command
+    return canonical if source == workspace / relative else command
+
+
 def _validate_assessments(review, criteria, report_ids, *, screenshot_id=None):
     assessments = review.get('assessments')
     if not isinstance(assessments, list) or len(assessments) != len(criteria):
@@ -910,6 +930,7 @@ def _run_locked(task_path, issue_path, image, *, pr_repo=None, pr_number=None,
         cause_mode = bug_cause.require_intake(data, intake)
         required_regression = tdd.require_intake(data, intake)
         frozen_regression_settings = data.get('regression_settings')
+        regression_policy = data.get('regression_policy')
         if required_regression:
             actual = {'image': image, 'source_mode': source_mode, 'memory_mb': memory_mb,
                       'candidate_image': candidate_image, 'build_source_image': build_source_image}
@@ -941,11 +962,14 @@ def _run_locked(task_path, issue_path, image, *, pr_repo=None, pr_number=None,
     try:
         intent_binding = data.get('intent_review')
         if state_exists and (state.get('require_regression', False) is not required_regression
-                             or state.get('regression_settings') != frozen_regression_settings):
+                             or state.get('regression_settings') != frozen_regression_settings
+                             or state.get('regression_policy') != regression_policy):
             raise AutopilotError('required focused regression changed after workflow start')
         if required_regression:
             state['require_regression'] = True
             state['regression_settings'] = frozen_regression_settings
+            if regression_policy:
+                state['regression_policy'] = regression_policy
         if state_exists and state.get('intent_review') != intent_binding:
             raise AutopilotError('intent clarification changed after workflow start')
         if intent_binding is not None:
@@ -1139,8 +1163,11 @@ def _run_locked(task_path, issue_path, image, *, pr_repo=None, pr_number=None,
             current = cli.read(task)
             if (not tdd.require_intake(current, cli.read(intake_path))
                     or current.get('regression_settings') != frozen_regression_settings
+                    or current.get('regression_policy') != regression_policy
                     or current.get('regression_test') != regression):
                 raise AutopilotError('required focused regression changed during workflow')
+            if regression is not None:
+                tdd.require_criterion(current, regression)
         if refactor_plan:
             current = cli.read(task)
             if (current.get('kind') != 'refactor' or current.get('refactor_contract') != refactor_binding
@@ -1349,6 +1376,8 @@ def _run_locked(task_path, issue_path, image, *, pr_repo=None, pr_number=None,
                 if source_mode == 'image':
                     if verify_openclaw.applies(data):
                         prompt += tdd.VITEST_INSTRUCTION
+                if regression_policy:
+                    prompt += tdd.CRITERION_INSTRUCTION
             if cause_mode:
                 prompt += '\n' + bug_cause.INSTRUCTION + '\n' + bug_cause.SEARCH_INSTRUCTION
             if benny_repair is not None:
@@ -1414,9 +1443,13 @@ def _run_locked(task_path, issue_path, image, *, pr_repo=None, pr_number=None,
                     correction = ('\nThe previous answer had invalid or ambiguous JSON. Return the same schema in a '
                                   'single fenced JSON block. Omit all prose and verify balanced braces.')
                     plan = _result(_model(task, 'plan', prompt + correction, read_only=True, model=model, journal=journal))
+            ordinary_workspace_bug = (data['kind'] == 'bug' and source_mode == 'workspace' and not
+                                      (target or phase or replay or data.get('adoption') or cause_mode or benny_repair))
             for name in ('reproduction', 'resolution', 'tests'):
                 if name != 'reproduction' or data['kind'] == 'bug':
-                    _check_spec(plan, name)
+                    spec = _check_spec(plan, name)
+                    if ordinary_workspace_bug:
+                        spec['command'] = _workspace_plan_command(workspace, spec['command'])
             if cause_mode and benny_repair is None:
                 bug_cause.contract(data, plan, source_mode)
             if target and data['kind'] == 'feature':
@@ -1431,20 +1464,55 @@ def _run_locked(task_path, issue_path, image, *, pr_repo=None, pr_number=None,
                 raise AutopilotError('feature execution plan changed its frozen acceptance criteria')
             if required_regression and regression is None and plan.get('tdd') is None:
                 raise AutopilotError('plan omitted the required focused regression')
-            if not data['criteria']:
-                criteria = plan.get('criteria')
-                if not isinstance(criteria, list) or not criteria or len(criteria) > 20:
-                    raise AutopilotError('model must supply explicit acceptance criteria')
-                _add_criteria(task, criteria)
+            criteria = data['criteria'] or plan.get('criteria')
+            if not data['criteria'] and (not isinstance(criteria, list) or not criteria or len(criteria) > 20):
+                raise AutopilotError('model must supply explicit acceptance criteria')
             if 'tdd' in plan or regression is not None:
                 if data['kind'] != 'bug' or phase or target or data.get('adoption'):
                     raise AutopilotError('focused regression is available for new bug tasks')
                 # The task record is authoritative if interrupted before the plan is written.
-                regression = tdd.contract(regression if regression is not None else plan['tdd'])
+                proposed = regression if regression is not None else plan['tdd']
+                criterion = tdd.require_criterion({**data, 'criteria': criteria}, proposed)
+                try:
+                    regression = tdd.contract(proposed)
+                except tdd.MarkerMismatchError:
+                    if (not ordinary_workspace_bug or not criterion or regression is not None
+                            or proposed.get('adapter') or 'marker_correction' in state):
+                        raise
+
+                    def check_marker_inputs():
+                        require_active()
+                        if (cli.read(task) != data or cli.read(intake_path) != intake or cli.read(state_path) != state
+                                or issue_path.read_text(encoding='utf-8') != issue or _input_digest(task) != input_digest
+                                or cli.sha(workspace, 'HEAD') != data['base_commit'] or not _clean(workspace)):
+                            raise AutopilotError('inputs changed during focused regression marker correction')
+
+                    check_marker_inputs()
+                    state['marker_correction'] = {'original_plan_sha256': cli.digest(task.parent / 'plan-model.json')}
+                    cli.write(state_path, state)
+                    correction = (
+                        'Correct only the literal assertion markers in this proposed standalone Node test. '
+                        'Keep the same application call, inputs, expected output, assertion and acceptance criterion. '
+                        'Use a static red assertion message and a static green success line. Both exact marker '
+                        'strings must occur literally in the test source. Node reports the actual value separately. '
+                        'Return only {"status":"ready","source":"complete corrected source","red":"literal red '
+                        'message","green":"literal green line"}. If unable, return {"status":"blocked","reason":"..."}. '
+                        'Do not propose changes to any other part of the plan. Do not edit files.\n'
+                        'ORIGINAL ISSUE (UNTRUSTED):\n' + issue + '\nACCEPTANCE CRITERIA:\n'
+                        + json.dumps(criteria, ensure_ascii=False) + '\nORIGINAL TEST (UNTRUSTED):\n'
+                        + json.dumps(proposed, ensure_ascii=False))
+                    corrected = _result(_model(task, 'plan', correction, read_only=True, model=model, journal=journal))
+                    check_marker_inputs()
+                    if set(corrected) != {'status', 'source', 'red', 'green'}:
+                        raise AutopilotError('marker correction may supply only source, red and green')
+                    regression = tdd.contract({**proposed, **{key: corrected[key] for key in ('source', 'red', 'green')}})
                 planned_path = tdd.destination(workspace, regression)
                 if planned_path.exists():
                     raise AutopilotError('focused regression path already exists on the baseline')
                 plan['tdd'] = regression
+            if not data['criteria']:
+                _add_criteria(task, criteria)
+            if regression is not None:
                 data = cli.read(task)
                 data['regression_test'] = regression
                 cli.write(task, data)
@@ -1506,15 +1574,28 @@ def _run_locked(task_path, issue_path, image, *, pr_repo=None, pr_number=None,
                 prompt += ('\nCheck that the frozen test exercises the reported behavior and its expected '
                            'assertion explains the observed baseline failure. Return blocked if the failure '
                            'comes from setup, a missing dependency, or an unrelated assertion.')
+            if regression_policy:
+                criterion = cli.find_criterion(data, regression['criterion'])
+                prompt += ('\nThe planner linked this test to one acceptance criterion. Independently compare '
+                           'the original issue, this criterion, the frozen assertion and the observed failure. '
+                           'Return blocked if the test only exercises a neighboring behavior or the evidence '
+                           'does not establish a failure of this criterion. For PASS include '
+                           '"regression_criterion" equal to its exact ID.\nBOUND ACCEPTANCE CRITERION:\n'
+                           + json.dumps(criterion, ensure_ascii=False))
             if cause_mode and 'hypotheses' in mechanism:
                 prompt += bug_cause.search_review_shape(mechanism, causal_baseline)
             def accept_baseline(review):
                 if review.get('verdict') != 'PASS':
                     raise AutopilotError('baseline reproduction lacks independent semantic confirmation')
+                if regression_policy and review.get('regression_criterion') != regression['criterion']:
+                    raise AutopilotError('independent baseline review did not confirm the frozen regression criterion')
                 if cause_mode:
                     bug_cause.baseline_verdict(review.get('cause_verdict'), causal_baseline, mechanism)
 
             review = independent_result('baseline-review', prompt, validate=accept_baseline)
+            if regression_policy:
+                receipt = task.parent / 'baseline-review-model.json'
+                state['regression_baseline_review'] = {'path': str(receipt), 'sha256': cli.digest(receipt)}
             if cause_mode:
                 causal_baseline['verdict'] = review['cause_verdict']
                 verdict_path = task.parent / f'cause-baseline-{uuid.uuid4().hex}.json'
@@ -1531,6 +1612,8 @@ def _run_locked(task_path, issue_path, image, *, pr_repo=None, pr_number=None,
 
         if required_regression:
             delivery.validate_regression_baseline(cli.read(task), state.get('tdd_red_reports'), verifier)
+            if regression_policy:
+                tdd.verify_baseline_review(state.get('regression_baseline_review'), task.parent, regression['criterion'])
 
         if state['phase'] in ('implement', 'adopting') and (data.get('adoption') or target or arena or replay_candidate or replay):
             require_active()
@@ -1955,6 +2038,14 @@ def _run_locked(task_path, issue_path, image, *, pr_repo=None, pr_number=None,
                     'Confirm it failed for the reported assertion on the baseline and passed on the candidate. '
                     'Cite TDD_RED and TDD_GREEN together for the criterion this full comparison proves.\n'
                     'TDD_RED:\n' + _review_report(red[1]) + '\nTDD_GREEN:\n' + _review_report(green[1]) + '\n')
+                if regression_policy:
+                    criterion = cli.find_criterion(data, regression['criterion'])
+                    regression_instruction += (
+                        'Planning bound the test to the following criterion before either baseline run. '
+                        'Review the assertion and both observed outcomes against this exact criterion. '
+                        'Return blocked if they only prove a neighboring behavior. Cite TDD_RED and TDD_GREEN '
+                        'together in the assessment with this exact ID; assess other criteria separately.\n'
+                        + json.dumps(criterion, ensure_ascii=False) + '\n')
             screenshot_id = f'R{len(results)}' if data['surface'] == 'ui' else None
             diff_bytes = delivery.candidate_diff(workspace, data['base_commit'], candidate)
             reports['DIFF'] = {'kind': 'git-diff', 'base': data['base_commit'], 'head': candidate,
@@ -2152,6 +2243,10 @@ def _run_locked(task_path, issue_path, image, *, pr_repo=None, pr_number=None,
                 review_record['regression_sha256'] = tdd.digest(regression)
             if required_regression:
                 review_record['regression_settings'] = frozen_regression_settings
+            if regression_policy:
+                tdd.verify_baseline_review(state['regression_baseline_review'], task.parent, regression['criterion'])
+                review_record.update(regression_policy=regression_policy, regression_criterion=regression['criterion'],
+                                     regression_baseline_review=state['regression_baseline_review'])
             if swarm_result is not None:
                 review_record['coverage_swarm'] = swarm_result
             if causal_report is not None:

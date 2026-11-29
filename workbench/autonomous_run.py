@@ -46,7 +46,7 @@ def _binding(task, data):
         raise RunError('autonomous execution requires positive original time and iteration limits')
     tdd.require_intake(data, stage)
     fields = {key: data.get(key) for key in SNAPSHOT_FIELDS}
-    for key in ('root_cause', 'coverage_swarm', 'intent_review', 'require_regression'):
+    for key in ('root_cause', 'coverage_swarm', 'intent_review', 'require_regression', 'regression_policy'):
         if key in data:
             fields[key] = data[key]
     fields.update(criteria_sha256=cli.criteria_digest(data), base_digest=stage['base_digest'],

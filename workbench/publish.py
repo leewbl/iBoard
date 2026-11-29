@@ -413,7 +413,9 @@ def _pr_body(data, head):
     if data.get('regression_test') is not None:
         digest = tdd.digest(data['regression_test'])
         path = data['regression_test']['path']
-        body += f'\nFocused regression `{path}` retained in the candidate. Source SHA-256 `{digest}`.\n'
+        criterion = tdd.require_criterion(data, data['regression_test'])
+        target = f' for acceptance criterion `{criterion}`' if criterion else ''
+        body += f'\nFocused regression `{path}`{target} retained in the candidate. Source SHA-256 `{digest}`.\n'
     if data.get('root_cause'):
         item = delivery._independent_verification(data, head, destination=data.get('delivery_repo'))
         causal = json.loads(Path(item['path']).read_bytes())['causal_verification']

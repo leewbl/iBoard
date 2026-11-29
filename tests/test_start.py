@@ -55,6 +55,15 @@ class StartTests(unittest.TestCase):
         self.assertIs(data['require_regression'], True)
         self.assertIs(cli.read(intake)['require_regression'], True)
         self.assertEqual(cli.read(intake)['run_settings']['image'], 'sha256:' + 'a' * 64)
+        self.assertEqual(data['regression_policy'], 'criterion-v1')
+        self.assertEqual(cli.read(intake)['regression_policy'], 'criterion-v1')
+        for value in [None, 'unknown']:
+            changed = {**data, 'regression_policy': value}
+            if value is None:
+                del changed['regression_policy']
+            cli.write(task, changed)
+            with self.assertRaisesRegex(start.StartError, 'criterion policy'):
+                start.resume_task(task, run=self.drive)
         del data['require_regression']
         cli.write(task, data)
         with self.assertRaisesRegex(start.StartError, 'regression'):

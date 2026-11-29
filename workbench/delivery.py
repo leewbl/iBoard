@@ -327,6 +327,8 @@ def _regression_pair(data, refs, verifier, kind, commit, seen_paths, containers)
     actors = (data['implementer'], verifier)
     if actors[0] == actors[1]:
         raise DeliveryError('focused regression requires an independent verifier')
+    criterion = tdd.require_criterion(data, data['regression_test'])
+    accepted = cli.find_criterion(data, criterion) if criterion else None
     environments = set()
     for actor, ref in zip(actors, refs):
         if not isinstance(ref, dict) or not isinstance(ref.get('path'), str):
@@ -344,6 +346,8 @@ def _regression_pair(data, refs, verifier, kind, commit, seen_paths, containers)
                                item, actor, kind, commit, data['repo'], regression=data['regression_test'], report=report)
                            for item in data['evidence'])):
             raise DeliveryError('focused regression run is invalid or no longer matches its evidence')
+        if report.get('regression_criterion') != accepted:
+            raise DeliveryError('focused regression run differs from its frozen acceptance criterion')
         if data.get('require_regression'):
             tdd.verify_environment(data, kind, report.get('source_mode'), report.get('image'),
                                    report.get('memory_mb'), commit)
@@ -376,7 +380,7 @@ def validate_regression(data, head, reports, assessments, verifier):
     try:
         tdd.verify_test(data['repo'], spec, head)
         tdd.require_native_context(data, spec, 'image', head, 'tdd-green')
-        tdd.validate_citations(assessments)
+        tdd.validate_citations(assessments, tdd.require_criterion(data, spec))
         seen_paths = set()
         containers = set()
         environments = {}
@@ -508,6 +512,8 @@ def validate_phase_citations(assessments, reports, required):
 def _independent_verification(data, target, *, destination=None):
     """Require a structured PASS and independent container reruns, not a name alone."""
     from workbench import bug_cause, feature_context, phase_contract, swarm, tdd, visual_parity
+    if 'regression_policy' in data and data.get('require_regression') is not True:
+        raise DeliveryError('the focused regression criterion policy requires the original strict intake')
     if data.get('require_regression') and data.get('regression_test') is None:
         raise DeliveryError('required focused regression test is missing')
     is_refactor = data.get('kind') == 'refactor'
@@ -613,6 +619,8 @@ def _independent_verification(data, target, *, destination=None):
                 continue
             bug_cause.validate(data, target, report.get('causal_verification'), actor)
             swarm.require_task(data, target, report.get('coverage_swarm'))
+            if report.get('regression_policy') != data.get('regression_policy'):
+                continue
             if data.get('require_regression'):
                 settings = data.get('regression_settings')
                 if not isinstance(settings, dict) or report.get('regression_settings') != settings:
@@ -620,11 +628,18 @@ def _independent_verification(data, target, *, destination=None):
             elif 'regression_settings' in report or 'regression_settings' in data:
                 continue
             if data.get('regression_test') is not None:
-                if (report.get('regression_sha256') != tdd.digest(data['regression_test'])
+                criterion = tdd.require_criterion(data, data['regression_test'])
+                if (report.get('regression_criterion') != criterion
+                        or report.get('regression_sha256') != tdd.digest(data['regression_test'])
                         or cli.digest(item['path']) != item['sha256']):
                     continue
+                if criterion:
+                    tdd.verify_baseline_review(report.get('regression_baseline_review'), Path(item['path']).parent,
+                                               criterion)
+                elif 'regression_baseline_review' in report:
+                    continue
                 validate_regression(data, target, reports, assessments, actor)
-            elif 'regression_sha256' in report:
+            elif any(key in report for key in ('regression_sha256', 'regression_policy', 'regression_criterion')):
                 continue
             if data.get('phase_result'):
                 result = cli.read(Path(data['phase_result']['path']))['record']
@@ -671,7 +686,8 @@ def recheck_refactor_write(task_path, expected, head, destination, review):
         require_refactor_intake(task_path, latest)
         if (any(latest.get(key) != expected.get(key) for key in runtime_modes)
                 or (expected.get('require_regression') and any(latest.get(key) != expected.get(key)
-                    for key in ('regression_test', 'regression_settings', 'regression_baseline_image', 'regression_candidate_image')))
+                    for key in ('regression_policy', 'regression_test', 'regression_settings',
+                                'regression_baseline_image', 'regression_candidate_image')))
                 or _independent_verification(latest, head, destination=destination) != review):
             raise DeliveryError('independent runtime evidence changed before GitHub write')
     if expected.get('kind') != 'refactor':
@@ -696,7 +712,7 @@ def require_refactor_intake(task_path, data):
             raise DeliveryError('frozen causal verification intake is missing before GitHub operation')
         if data.get('coverage_swarm'):
             raise DeliveryError('frozen coverage swarm intake is missing before GitHub operation')
-        if 'require_regression' in data or 'regression_settings' in data:
+        if any(key in data for key in ('require_regression', 'regression_settings', 'regression_policy')):
             raise DeliveryError('required focused regression intake is missing before GitHub operation')
         return
     try:
