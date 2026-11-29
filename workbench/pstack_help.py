@@ -352,6 +352,12 @@ SCENARIOS = {
         'skills/create-verification-skill/SKILL.md', 'project_verify create',
         'A source-anchored feature map and reports from doctor and a selected smoke journey',
         'Provide the project verification contract and real drivers.'),
+    'verify-feature-entrypoints': Scenario(
+        'Exercise each mapped user entrypoint for one feature in its own offline container',
+        'skills/create-verification-skill/references/feature-map-example/README.md',
+        'skills/create-verification-skill/SKILL.md#verify-each-user-entrypoint', 'project_verify drive-entrypoints',
+        'One path-bound action and observation, raw command output and cleanup receipt per attempted entrypoint',
+        'The feature must name its entrypoints and its driver must exercise the selected path.'),
     'maintain-verify': Scenario(
         'Check project verification against a new revision', 'skills/maintain-verification-skill/SKILL.md',
         'skills/maintain-verification-skill/SKILL.md', 'project_verify maintain',

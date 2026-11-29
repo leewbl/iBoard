@@ -259,6 +259,63 @@ class ProjectVerificationTests(unittest.TestCase):
         self.revision = cli.sha(self.repo, 'HEAD')
         return path
 
+    def test_entrypoint_runs_bind_each_observation_to_its_own_path(self):
+        self.use_commander_inventory(('info', 'status'), ('other',))
+        self.commit_commander_source('skills.command("info");\nskills.command("status");\nskills.command("other");')
+        bundle = self.create()
+        receipts = {}
+
+        def sandbox(scratch, image, command, timeout, **opts):
+            if '--entrypoint' not in command:
+                return self.sandbox(scratch, image, command, timeout, **opts)
+            path = command[-1]
+            receipts[path] = receipts.get(path, 0) + 1
+            observation = {'feature': 'first', 'entrypoint': path, 'action': 'invoked command',
+                           'observed': 'expected result'}
+            if receipts[path] == 1 and path.endswith('status'):
+                observation['entrypoint'] = 'fixture skills info'
+            return {'command': command, 'image': image, 'workspace_read_only': True, 'exit_code': 0,
+                    'container_created': True, 'cleanup_confirmed': True,
+                    'stdout': 'JOURNEY_FIRST_PASS\nIBOARD_ENTRYPOINT ' + json.dumps(observation)}
+
+        for attempt, expected in enumerate(('blocked', 'verified')):
+            out = self.root / f'entrypoints-{attempt}'
+            report = project_verify.run('drive-entrypoints', repo=self.repo, revision=self.revision,
+                                        image='local-image', out=out, skill=bundle, journey='first',
+                                        sandbox=sandbox, attester=self.attester)
+            self.assertEqual(report['outcome'], expected)
+            rows = report['entrypoint_runs']['first']
+            self.assertEqual([row['entrypoint'] for row in rows], list(receipts))
+            self.assertEqual([row['passed'] for row in rows], [True, attempt == 1])
+            for row in rows:
+                proof = cli.read(out / row['report'])
+                self.assertEqual(cli.digest(out / row['report']), row['sha256'])
+                self.assertEqual(proof['command'][-2:], ['--entrypoint', row['entrypoint']])
+        self.assertEqual(sorted(receipts.values()), [2, 2])
+
+    def test_entrypoint_receipt_must_be_unique_complete_and_untruncated(self):
+        expected = {'feature': 'first', 'entrypoint': 'fixture skills info', 'action': 'called info',
+                    'observed': 'read current title'}
+        line = 'IBOARD_ENTRYPOINT ' + json.dumps(expected)
+        for output, truncated in [('JOURNEY_FIRST_PASS', False), (line + '\n' + line, False),
+                                  (line, True), (line.replace('called info', ''), False),
+                                  (line.replace('first', 'second'), False), ('IBOARD_ENTRYPOINT {', False)]:
+            with self.subTest(output=output, truncated=truncated):
+                self.assertIsNone(project_verify._entrypoint_observation(
+                    {'stdout': output, 'stdout_truncated': truncated}, 'first', 'fixture skills info'))
+
+    def test_entrypoint_drive_preserves_skipped_routes_if_doctor_is_unhealthy(self):
+        self.use_commander_inventory(('info', 'status'), ('other',))
+        self.commit_commander_source('skills.command("info");\nskills.command("status");\nskills.command("other");')
+        bundle = self.create()
+        self.failed_checks.add('doctor')
+        result = self.run_mode('drive-entrypoints', 'doctor-blocked', skill=bundle, journey='first')
+        self.assertEqual(result['outcome'], 'blocked')
+        rows = result['entrypoint_runs']['first']
+        self.assertEqual([row['entrypoint'] for row in rows], ['fixture skills info', 'fixture skills status'])
+        self.assertTrue(all(row['reason'] == 'doctor-blocked' and not row['passed'] for row in rows))
+        self.assertEqual([row['check'] for row in result['runs']], ['doctor'])
+
     def test_commander_inventory_resolves_literal_signatures_and_fixed_loops(self):
         namespace = self.use_commander_inventory(('info', 'status'), ('archive', 'restore'))
         original = (

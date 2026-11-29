@@ -254,6 +254,25 @@ def _run_passed(run, check, image, revision, screenshot=None, recording=None):
             and (screenshot is None or screenshot.is_file() and cli.digest(screenshot) == run.get("screenshot_sha256")))
 
 
+def _entrypoint_observation(run, feature, entrypoint):
+    prefix = "IBOARD_ENTRYPOINT "
+    lines = [line[len(prefix):] for line in run.get("stdout", "").splitlines() if line.startswith(prefix)]
+    if len(lines) != 1 or run.get("stdout_truncated"):
+        return None
+    try:
+        observed = json.loads(lines[0])
+    except (ValueError, RecursionError):
+        return None
+    if (not isinstance(observed, dict) or observed.get("feature") != feature
+            or observed.get("entrypoint") != entrypoint):
+        return None
+    for field in ("action", "observed"):
+        value = observed.get(field)
+        if not isinstance(value, str) or not value.strip() or len(value) > 1500:
+            return None
+    return {key: observed[key] for key in ("feature", "entrypoint", "action", "observed")}
+
+
 def _source_coverage(repo, revision, contract):
     cache = {}
 
@@ -282,9 +301,11 @@ class Verification:
             raise ValueError("project verification time limit expired")
         return left
 
-    def drive(self, bundle, check, attempt, *, capture_failure_screenshot=False):
+    def drive(self, bundle, check, attempt, *, capture_failure_screenshot=False, entrypoint=None):
         key, helper = check["id"], check["helper"]
         basename = key + attempt
+        if entrypoint is not None:
+            check = {**check, "args": [*check.get("args", []), "--entrypoint", entrypoint]}
         command = _command(check)
         browser = check.get("browser", False)
         screenshot = self.output / f"{basename}.png" if check.get("screenshot") else None
@@ -312,6 +333,12 @@ class Verification:
             except (ValueError, OSError, SandboxError) as error:
                 run = {"error": str(error), "diagnostic": "sandbox"}
         passed = _run_passed(run, check, self.report["verified_image_id"], self.revision, screenshot, recording)
+        if entrypoint is not None:
+            observation = _entrypoint_observation(run, key, entrypoint)
+            run.update(entrypoint=entrypoint, requested_command=command, observation=observation)
+            if observation is None:
+                run["entrypoint_evidence_error"] = "missing or invalid observation for this feature and entrypoint"
+            passed = passed and observation is not None
         path = self.output / f"{basename}.json"
         run.update(schema=cli.SCHEMA, commit=self.revision, check=key, passed=passed,
                    helper_sha256=helper_sha, expected_marker=check["marker"])
@@ -320,7 +347,7 @@ class Verification:
                                     "passed": passed, "cleanup_confirmed": run.get("cleanup_confirmed") is True})
         return passed
 
-    def verify(self, bundle, contract, selected):
+    def verify(self, bundle, contract, selected, *, by_entrypoint=False):
         doctor = contract["doctor"]
         source, drift, inventory = _source_coverage(self.repo, self.revision, contract)
         self.report["source"] = source
@@ -333,6 +360,21 @@ class Verification:
         self.report["features"] = {}
         for check in selected:
             key = check["id"]
+            if by_entrypoint:
+                paths = check.get("entrypoints", [])
+                if not paths:
+                    raise ValueError(f"{key} has no mapped user entrypoints")
+                rows = self.report.setdefault("entrypoint_runs", {}).setdefault(key, [])
+                for index, path in enumerate(paths, start=1):
+                    if not healthy:
+                        rows.append({"entrypoint": path, "passed": False, "reason": "doctor-blocked"})
+                        continue
+                    passed = self.drive(bundle, check, f".entrypoint-{index}", entrypoint=path)
+                    rows.append({**self.report["runs"][-1], "entrypoint": path})
+                    if not passed:
+                        healthy = self.drive(bundle, doctor, f".after-{key}-{index}")
+                self.report["features"][key] = "passed" if all(row["passed"] for row in rows) else "behavior-unverified"
+                continue
             if not healthy:
                 self.report["features"][key] = "doctor-blocked"
                 continue
@@ -437,13 +479,15 @@ def run(mode, *, repo, revision, image, out, timeout=600, memory_mb=3328, manife
                                        "sha256": source_review_sha256, "status": proof["status"]}
             reviewed = proof["status"] == "reviewed"
         features = contract["features"]
-        if mode in ("create", "drive"):
+        if mode == "drive-entrypoints" and not journey:
+            raise ValueError("select the mapped feature with --journey")
+        if mode in ("create", "drive", "drive-entrypoints"):
             selected = [entry for entry in features if entry["id"] == journey] if journey else features[:1]
             if not selected:
                 raise ValueError("journey is absent from the feature map")
         else:
             selected = features
-        proved = runner.verify(bundle, contract, selected)
+        proved = runner.verify(bundle, contract, selected, by_entrypoint=mode == "drive-entrypoints")
         if proved and reviewed and (manifest or not report.get("map_drift")):
             if manifest:
                 release = output / f"verify-{contract['project']}"
@@ -457,7 +501,7 @@ def run(mode, *, repo, revision, image, out, timeout=600, memory_mb=3328, manife
                             previous.get(name, b"").decode("utf-8", "replace").splitlines(True),
                             files.get(name, b"").decode("utf-8", "replace").splitlines(True),
                             fromfile="before/" + name, tofile="after/" + name))
-            report["outcome"] = {"create": "verified", "drive": "verified", "maintain":
+            report["outcome"] = {"create": "verified", "drive": "verified", "drive-entrypoints": "verified", "maintain":
                                  "changed" if report.get("changes") or report.get("replaces_unsafe_entries")
                                  else "clean"}[mode]
         elif report.get("map_drift") and not manifest:
@@ -488,7 +532,7 @@ def main(argv=None):
     discovery.add_argument("--since")
     discovery.add_argument("--manifest", required=True)
     discovery.add_argument("--out", required=True)
-    for mode in ("create", "drive", "maintain"):
+    for mode in ("create", "drive", "drive-entrypoints", "maintain"):
         action = sub.add_parser(mode)
         action.add_argument("--repo", required=True)
         action.add_argument("--revision", default="HEAD")
@@ -498,11 +542,11 @@ def main(argv=None):
         action.add_argument("--memory-mb", type=int, default=3328)
         if mode != "create":
             action.add_argument("--skill", required=True)
-        if mode != "drive":
+        if mode in ("create", "maintain"):
             action.add_argument("--manifest", required=mode == "create")
             action.add_argument("--helpers", required=mode == "create")
         if mode != "maintain":
-            action.add_argument("--journey")
+            action.add_argument("--journey", required=mode == "drive-entrypoints")
         else:
             action.add_argument("--source-review")
             action.add_argument("--source-review-sha256")

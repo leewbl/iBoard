@@ -25,3 +25,20 @@ python3 -m workbench.project_verify create --repo "$TARGET_REPO" --revision "$RE
 Use a local image with tracked code under `/app` and its test dependencies already installed. iBoard resolves the selected Git commit, binds the image to its tracked source, checks each source anchor, runs doctor and exercises the selected real journey. Each command gets a fresh offline container and a read-only copy of the helper. Browser drives also receive the revision file. The evidence includes the image, source paths and lines, logs or screenshots, exit status and container cleanup.
 
 Use the generated `verify-<project>` directory as a candidate project-local skill after `result.json` reports `verified`. It includes the map, contract and executable helpers. A blocked run keeps the candidate in `draft` and retains its failure evidence. Repeat the run with a new evidence directory after correcting the setup or proof. Invoke [maintain-verification-skill](../maintain-verification-skill/SKILL.md) to prove the remaining mapped journeys and keep the bundle current.
+
+## Verify each user entrypoint
+
+When one feature is reachable through multiple routes, exercise each route using its own disposable instance. Add the mapped names to the feature's `entrypoints` and teach its driver to accept `--entrypoint "<full mapped name>"` after the existing arguments. Exercise the requested route, assert its user-visible result and print the existing pass marker. Emit one additional stdout line after observing the result, for example:
+
+```text
+IBOARD_ENTRYPOINT {"feature":"search","entrypoint":"notes search","action":"searched for the stored title","observed":"the saved note appeared exactly once"}
+```
+
+Write the actual missing prerequisite to stderr and exit nonzero if the requested route cannot be reached. A marker alone or a receipt naming another route leaves that route unverified. Capture the underlying output or screenshot alongside the observation when the result needs interpretation.
+
+```sh
+python3 -m workbench.project_verify drive-entrypoints --repo "$TARGET_REPO" --revision "$REVISION" \
+  --skill "$VERIFICATION_SKILL" --image "$LOCAL_IMAGE" --journey "$JOURNEY" --out "$EVIDENCE_DIR"
+```
+
+Read `entrypoint_runs` in `result.json`. Each attempted route links to a separate execution report and digest. A failed drive triggers doctor again. An unhealthy doctor leaves subsequent routes marked `doctor-blocked`. Review the driver's assertions when judging whether the observations cover the original requirement.
