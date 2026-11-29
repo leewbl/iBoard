@@ -185,6 +185,11 @@ SCENARIOS = {
         'skills/tdd/SKILL.md', 'start --kind bug --require-regression',
         'Two baseline failures at the expected assertion and two isolated candidate passes for the same frozen test',
         'For a new bug, describe the behavior the regression should assert. Missing test evidence blocks delivery.'),
+    'verify-each-refactor-unit': Scenario(
+        'Stop a refactor sweep before another batch can write', 'skills/principle-sequence-verifiable-units/SKILL.md',
+        'skills/refactor/SKILL.md#run-a-sequence-with-a-check-between-writers', 'refactor_sequence run',
+        'Ordered commits, frozen behavior reports, and before/after structural probes bound to each batch',
+        'The sequence acts on selected tracked source files in a separate worktree. Its result is local.'),
     'refactor': Scenario(
         'Change code structure while preserving observed behavior', 'skills/poteto-mode/playbooks/refactoring.md',
         'skills/refactor/SKILL.md', 'refactor freeze', 'A frozen baseline and byte-for-byte receipts from each commit',

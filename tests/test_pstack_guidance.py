@@ -41,6 +41,9 @@ class PstackGuidanceTests(unittest.TestCase):
                     self.assertEqual(lookup['status'], 'native-entry')
                     self.assertEqual([(route['scenario'], route['command']) for route in lookup['native_routes']],
                                      [('review-large-change', 'python3 -m workbench.start')])
+                elif source == 'skills/principle-sequence-verifiable-units/SKILL.md':
+                    self.assertEqual([(route['scenario'], route['command']) for route in lookup['native_routes']],
+                                     [('verify-each-refactor-unit', 'python3 -m workbench.refactor_sequence run')])
                 elif source == 'skills/principle-explain-the-number/SKILL.md':
                     self.assertEqual(lookup['status'], 'native-entry')
                     self.assertEqual([(route['scenario'], route['command']) for route in lookup['native_routes']],

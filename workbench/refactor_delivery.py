@@ -49,8 +49,7 @@ def contract(data):
         raise RefactorGateError(str(error)) from error
 
 
-def require(data, head):
-    """Return the report reference after replaying all local proof checks."""
+def _require(data, head, *, current):
     try:
         plan, frozen, baseline, containers = _frozen(data)
         ref = data.get('refactor_result')
@@ -69,7 +68,7 @@ def require(data, head):
         if not isinstance(head, str) or not refactor.COMMIT.fullmatch(head):
             raise ValueError('refactoring delivery requires an exact Git commit')
         repo = Path(data['repo']).expanduser().resolve(strict=True)
-        if cli.sha(repo, 'HEAD', timeout=15) != head:
+        if current and cli.sha(repo, 'HEAD', timeout=15) != head:
             raise ValueError('refactoring result is not for the current Git HEAD')
         spec, memory = plan['spec'], plan['memory_mb']
         expected = refactor._steps(repo, plan['baseline'], head, spec['scope'], refactor._deadline(60))
@@ -92,3 +91,13 @@ def require(data, head):
         return ref
     except refactor.ERRORS as error:
         raise RefactorGateError(str(error)) from error
+
+
+def require(data, head):
+    """Revalidate a report for the current worktree HEAD before delivery."""
+    return _require(data, head, current=True)
+
+
+def require_revision(data, head):
+    """Revalidate historical prefix receipts; the caller separately verifies tip ancestry."""
+    return _require(data, head, current=False)
