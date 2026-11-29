@@ -40,6 +40,8 @@ def _browser(path, marker, restarted):
          'mutation': {'method': 'sessions.patch', 'key': 'agent:main:iboard-browser-verification',
                       'sessionId': 'local-fixture', 'originalLabel': 'iBoard verification fixture',
                       'finalLabel': 'iBoard verification persisted', 'canceledWithoutWrite': True,
+                      'menuEntries': ['context-menu', 'row-button'],
+                      'expectedSessionId': 'local-fixture', 'requestCount': 1,
                       'accepted': True, 'freshContextReadback': True}},
         {'phase': 'cleanup', 'exit': exit_state, 'scratchRemoved': True},
     ])
@@ -80,7 +82,7 @@ def _gate(root, case, good):
                        'criterion_digest': criteria, 'reports': reports})
     data['evidence'].append({'kind': 'independent-review', 'actor': ACTORS[1], 'commit': HEAD,
                              'criteria_digest': criteria, 'path': str(review), 'sha256': cli.digest(review)})
-    change = 'ui/src/pages/sessions/page.ts' if browser_case else 'src/gateway/entry.ts'
+    change = 'ui/src/lib/session-rename.ts' if browser_case else 'src/gateway/entry.ts'
     with patch.object(cli, 'git', return_value=change + '\0'):
         try:
             return bool(verify_openclaw.require(data, HEAD, 'fixture/myopenclaw'))
