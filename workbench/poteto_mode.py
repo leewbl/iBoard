@@ -144,7 +144,10 @@ def _options(action):
     result = subprocess.run([*_cmd(action), *action['fixed'], '--help'], cwd=ROOT, capture_output=True,
                             text=True, timeout=10, check=True)
     _require(result.stdout.startswith('usage: '), 'native adapter does not expose a compatible command')
-    return set(OPTION.findall(result.stdout)) - {'--help', *OPTION.findall(' '.join(action['fixed']))}
+    available = set(OPTION.findall(result.stdout))
+    fixed = {arg.partition('=')[0] for arg in action['fixed'] if arg.startswith('--')}
+    _require(fixed <= available, 'fixed option is unavailable in the native adapter')
+    return available - {'--help'} - fixed
 
 
 def _args(values, approved, prior):

@@ -2,6 +2,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -637,11 +638,102 @@ class AutopilotTests(unittest.TestCase):
                 stdout = 'VERIFIED_FIXED_STATE'
             return {'exit_code': 1 if kind == 'tdd-red' else 0, 'workspace': workspace, 'command': command,
                     'image': 'sha256:' + 'a' * 64, 'container_created': True, 'cleanup_confirmed': True, 'stdout': stdout,
+                    'memory_mb': options.get('memory_mb', 2048),
+                    'create_stdout': f'{len(self.calls):064x}', 'create_stdout_truncated': False,
                     'stderr': stderr, 'workspace_read_only': True, 'regression_sha256': hashlib.sha256(source).hexdigest()}
 
         return workflow.run_check(**kwargs, runner=container)
 
+    def _require_regression(self):
+        data = cli.read(self.task)
+        data['require_regression'] = True
+        self.pinned_image = 'sha256:' + 'a' * 64
+        settings = {'image': self.pinned_image, 'source_mode': 'workspace', 'build_source_image': False,
+                    'candidate_image': None, 'memory_mb': 2048}
+        data['regression_settings'] = settings
+        cli.write(self.task, data)
+        cli.write(self.task.with_name('input-stage.json'), {'schema': cli.SCHEMA, 'require_regression': True,
+                                                            'run_settings': settings})
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is required to execute the standalone example')
+    def test_standalone_planner_example_loads_project_source_from_both_driver_locations(self):
+        self.assertIn(tdd.STANDALONE_IMPORT_EXAMPLE, tdd.REQUIRED_INSTRUCTION)
+        self.assertIn(tdd.STANDALONE_IMPORT_EXAMPLE, tdd.PLAN_INSTRUCTION)
+        repo = self.root / 'project #1'
+        subject = repo / 'src' / 'subject.mjs'
+        subject.parent.mkdir(parents=True)
+        source = ("import assert from 'node:assert/strict';\n" + tdd.STANDALONE_IMPORT_EXAMPLE
+                  + "\nassert.equal(subject.remaining(3), 2, 'REMAINING_OFF_BY_ONE');\nconsole.log('REMAINING_OK');\n")
+        external = self.root / 'workbench-regression' / 'check.mjs'
+        committed = repo / 'scripts' / 'remaining.regression.test.mjs'
+        for script in (external, committed):
+            script.parent.mkdir()
+            script.write_text(source)
+        for expression, expected in (('n', 'tdd-red'), ('n - 1', 'tdd-green')):
+            subject.write_text(f'export const remaining = n => {expression};\n')
+            for script in (external, committed):
+                with self.subTest(location=script, expected=expected):
+                    result = subprocess.run(['node', str(script)], cwd=repo, capture_output=True, text=True,
+                                            timeout=10)
+                    if expected == 'tdd-red':
+                        self.assertEqual(result.returncode, 1)
+                        self.assertIn('AssertionError', result.stderr)
+                        self.assertIn('REMAINING_OFF_BY_ONE', result.stderr)
+                        self.assertNotIn('REMAINING_OK', result.stdout)
+                    else:
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertEqual(result.stdout.strip(), 'REMAINING_OK')
+
+    def test_required_regression_blocks_a_plan_that_omits_the_test(self):
+        self._require_regression()
+
+        def planner(workspace, prompt, timeout, **options):
+            self.assertIn('requires a focused regression', prompt)
+            self.assertNotIn('Omit tdd if', prompt)
+            return self.model(workspace, prompt, timeout, **options)
+
+        with self.assertRaisesRegex(autopilot.AutopilotError, 'required focused regression'):
+            autopilot.run(self.task, self.issue, self.pinned_image, model=planner, check=self.check)
+        self.assertEqual(self.calls, ['plan'])
+        self.assertEqual(cli.read(self.task)['status'], 'paused')
+        self.assertFalse(cli.read(self.task)['criteria'])
+
+    def test_required_regression_refuses_an_incomplete_saved_plan(self):
+        self._require_regression()
+        with self.assertRaises(autopilot.AutopilotError):
+            autopilot.run(self.task, self.issue, self.pinned_image, model=self.model, check=self.check)
+        state_path = self.task.with_name('autopilot.json')
+        state = cli.read(state_path)
+        state.update(phase='implement', plan=self.plan)
+        cli.write(state_path, state)
+        data = cli.read(self.task)
+        data['status'] = 'running'
+        cli.write(self.task, data)
+        with self.assertRaisesRegex(autopilot.AutopilotError, 'required focused regression'):
+            autopilot.run(self.task, self.issue, self.pinned_image, model=self.model, check=self.check)
+        self.assertEqual(self.calls, ['plan'])
+        self.assertFalse(cli.read(self.task)['iterations'])
+
+    def test_required_regression_rechecks_red_evidence_before_the_first_edit(self):
+        self._require_regression()
+        spec = self._focused_plan()
+
+        def model(workspace, prompt, timeout, **options):
+            result = self.model(workspace, prompt, timeout, **options)
+            if 'INDEPENDENT FAILING TEST RUN' in prompt:
+                data = cli.read(self.task)
+                red = next(item for item in data['evidence'] if item['kind'] == 'tdd-red')
+                Path(red['path']).write_text('{}')
+            return result
+
+        with self.assertRaisesRegex(autopilot.AutopilotError, 'regression'):
+            autopilot.run(self.task, self.issue, self.pinned_image, model=model, check=self._focused_sandbox)
+        self.assertNotIn('implement', self.calls)
+        self.assertFalse((self.workspace / spec['path']).exists())
+        self.assertEqual(cli.read(self.task)['iterations'], 0)
+
     def test_regression_freezes_test_before_implementation_and_binds_review_to_both_outcomes(self):
+        self._require_regression()
         spec = self._focused_plan()
 
         def model(workspace, prompt, timeout, *, read_only):
@@ -656,7 +748,7 @@ class AutopilotTests(unittest.TestCase):
             return result
 
         with self.assertRaisesRegex(autopilot.AutopilotError, 'PR must exist'):
-            autopilot.run(self.task, self.issue, 'image', model=model, check=self._focused_sandbox)
+            autopilot.run(self.task, self.issue, self.pinned_image, model=model, check=self._focused_sandbox)
         data = cli.read(self.task)
         head = cli.sha(self.workspace, 'HEAD')
         self.assertFalse(cli.evidence_gate(data, head)[1])
@@ -789,9 +881,10 @@ class AutopilotTests(unittest.TestCase):
             result = self.model(workspace, prompt, timeout, read_only=read_only)
             if self.calls[-1] == 'final-review':
                 self.assertIn('selected from ["R4", "R5"]', prompt)
+                self.assertIn('"path" relative to the candidate repository', prompt)
                 review = json.loads(result['stdout'])
                 review['impact'] = {'surface': 'caller', 'invariant': 'compatible response',
-                                    'path': 'code.txt', 'line': 1, 'observed': 'independent check saw FIXED',
+                                    'path': str(workspace / 'code.txt'), 'line': 1, 'observed': 'independent check saw FIXED',
                                     'evidence': ['R4']}
                 result['stdout'] = json.dumps(review)
             return result
@@ -803,6 +896,15 @@ class AutopilotTests(unittest.TestCase):
         item = next(e for e in data['evidence'] if e['kind'] == 'independent-review')
         record = json.loads(Path(item['path']).read_text())
         self.assertEqual(record['impact']['evidence'], ['R4'])
+        self.assertEqual(record['impact']['path'], 'code.txt')
+        raw_model = json.loads(self.task.with_name('final-review-model.json').read_bytes())
+        self.assertEqual(json.loads(raw_model['stdout'])['impact']['path'], str(self.workspace / 'code.txt'))
+        for spelling in (f'{self.workspace}-sibling/code.txt', f'{self.workspace}/../code.txt',
+                         f'{self.workspace}/./code.txt', f'{self.workspace}//code.txt', 'sub/../code.txt'):
+            with self.subTest(spelling=spelling), self.assertRaisesRegex(delivery.DeliveryError, 'source location'):
+                impact = autopilot._candidate_impact({**record['impact'], 'path': spelling}, self.workspace)
+                delivery.validate_impact_review(data, candidate, impact, record['reports'], 'independent-verifier')
+
         delivery._independent_verification(data, candidate)
 
         for label in ('DIFF', 'B2', 'R1'):

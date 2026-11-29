@@ -44,6 +44,55 @@ class StartTests(unittest.TestCase):
                     start.start(**self.kwargs, memory_mb=memory, prepare=self.prepare, run=self.drive)
                 self.assertEqual(self.called, [])
 
+    @patch('workbench.start.shutil.which', return_value='/usr/bin/tool')
+    @patch('workbench.start.subprocess.run', return_value=subprocess.CompletedProcess(
+        [], 0, json.dumps([{'Id': 'sha256:' + 'a' * 64}]).encode()))
+    def test_required_regression_is_recorded_and_a_downgraded_intake_cannot_resume(self, process, which):
+        start.start(**self.kwargs, require_regression=True, prepare_only=True, prepare=self.prepare)
+        task = self.root / 'tasks/case/task.json'
+        intake = task.with_name('input-stage.json')
+        data = cli.read(task)
+        self.assertIs(data['require_regression'], True)
+        self.assertIs(cli.read(intake)['require_regression'], True)
+        self.assertEqual(cli.read(intake)['run_settings']['image'], 'sha256:' + 'a' * 64)
+        del data['require_regression']
+        cli.write(task, data)
+        with self.assertRaisesRegex(start.StartError, 'regression'):
+            start.resume_task(task, run=self.drive)
+        self.assertEqual([call[0] for call in self.called], ['prepare'])
+
+    def test_required_regression_only_accepts_a_boolean_for_a_new_bug(self):
+        for overrides in ({'require_regression': 1}, {'kind': 'feature'}, {'verification_target': {}}):
+            with self.subTest(overrides=overrides), self.assertRaisesRegex(start.StartError, 'regression'):
+                start.start(**{**self.kwargs, 'require_regression': True, **overrides},
+                            prepare=self.prepare, run=self.drive)
+        self.assertFalse(self.called)
+
+    @patch('workbench.start.shutil.which', return_value='/usr/bin/tool')
+    def test_required_regression_pins_both_explicit_image_references(self, which):
+        images = ['sha256:' + char * 64 for char in ('a', 'b')]
+        inspections = [subprocess.CompletedProcess([], 0, json.dumps([{'Id': image}]).encode()) for image in images]
+        with patch.object(start.subprocess, 'run', side_effect=inspections):
+            start.start(**self.kwargs, require_regression=True, prepare_only=True, source_mode='image',
+                        candidate_image='local-candidate', prepare=self.prepare)
+        settings = cli.read(self.root / 'tasks/case/input-stage.json')['run_settings']
+        self.assertEqual([settings['image'], settings['candidate_image']], images)
+        task = self.root / 'tasks/case/task.json'
+        data = cli.read(task)
+        self.assertEqual(data['regression_settings'], {key: value for key, value in settings.items() if key != 'pr_repo'})
+        data['kind'] = 'bug'
+        cli.write(task, data)
+        stage = cli.read(task.with_name('input-stage.json'))
+        for change in ({'memory_mb': 8192}, {'candidate_image': images[0]}, {'image': images[1]},
+                       {'build_source_image': True, 'candidate_image': None}, {'build_source_image': 0}):
+            with self.subTest(change=change):
+                stage['run_settings'] = {**settings, **change}
+                cli.write(task.with_name('input-stage.json'), stage)
+                with self.assertRaisesRegex(start.StartError, 'regression settings'):
+                    start.resume_task(task, run=self.drive)
+                self.assertEqual(cli.read(task)['status'], 'paused')
+        self.assertFalse(any(call[0] == 'run' for call in self.called))
+
     def test_refactor_only_prepares_the_frozen_base_and_records_its_binding(self):
         from workbench import refactor, refactor_delivery
         base, image = 'b' * 40, 'sha256:' + 'c' * 64

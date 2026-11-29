@@ -12,6 +12,8 @@ Use `python3 -m workbench.poteto_mode list` to see the pinned playbooks, availab
 
 Write a stage manifest such as the following. Choose stages from the selected playbook and supply the native CLI flags. Add `inputs` for immutable request files, manifests, or receipts. Add `outputs` for evidence files that the stage must create for its result to count.
 
+For `bug-fix`, use the `test-first` action when the request requires a failing regression test before the fix. Use `prove-cause` for a diagnosis with paired controls. To require both in one task, use one `test-first` stage and add `--require-root-cause` to its arguments.
+
 ```json
 {
   "playbook": "pause-safely",

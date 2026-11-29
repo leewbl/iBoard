@@ -391,8 +391,13 @@ def run_check(*, task, kind, image, command, timeout, expect_exit, marker, actor
     if cli.git(data['repo'], 'status', '--porcelain', '--untracked-files=all'):
         raise WorkflowError('source worktree must be clean before the check')
     regression = None
+    required_regression = False
     native = False
     if kind in tdd.KINDS:
+        intake = task.with_name('input-stage.json')
+        required_regression = tdd.require_intake(data, cli.read(intake) if intake.exists() else {})
+        if required_regression:
+            tdd.verify_environment(data, kind, source_mode, image, memory_mb, head)
         regression = tdd.contract(data.get('regression_test'))
         if (data['kind'] != 'bug' or command != tdd.command(regression)
                 or (expect_exit, marker) != tdd.expected(regression, kind)
@@ -460,6 +465,8 @@ def run_check(*, task, kind, image, command, timeout, expect_exit, marker, actor
                    'source_limit': 'Image /app matched every tracked Git blob before execution' if source_mode == 'image'
                      else 'Entry script is in /workspace; downstream execution still requires semantic review'})
     cli.write(report_path, report)
+    if required_regression:
+        tdd.verify_environment(data, kind, source_mode, report.get('image'), report.get('memory_mb'), head)
     if observations is not None and (observation is None or report.get('stdout_truncated') or report.get('stderr_truncated')):
         raise WorkflowError(f'causal observation was missing or ambiguous; raw report saved at {report_path}')
     output = str(report.get('stdout', '')) + '\n' + str(report.get('stderr', ''))

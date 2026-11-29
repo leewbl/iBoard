@@ -46,6 +46,11 @@ class PotetoModeTests(unittest.TestCase):
         with ThreadPoolExecutor(max_workers=3) as workers:
             self.assertTrue(all(workers.map(mode._options, actions)))
 
+    def test_missing_fixed_gate_is_rejected_when_native_help_still_exits_successfully(self):
+        action = mode.catalog()['bug-fix']['actions']['test-first']
+        with self.assertRaisesRegex(ValueError, 'fixed option'):
+            mode._options({**action, 'fixed': ['--unknown-regression-gate']})
+
     def test_approved_role_selection_unwraps_the_real_profile_response_shape(self):
         profile = self.root / 'profile.json'
         profile.write_text('{}')
@@ -70,6 +75,20 @@ class PotetoModeTests(unittest.TestCase):
             self.freeze([{'action': 'start', 'args': ['--kind=feature']}], playbook='bug-fix')
         with self.assertRaisesRegex(ValueError, 'does not belong'):
             self.freeze([{'action': 'open', 'args': []}], playbook='investigation')
+
+    def test_selected_bug_checks_are_forwarded_in_the_frozen_native_command(self):
+        observed = []
+        def capture(argv, stdout, stderr, seconds):
+            observed.append(argv[1:])
+            stdout.write_text('intake fixture')
+            stderr.write_text('')
+            return 0
+        steps = [{'action': action, 'args': ['--id', 'example']}
+                 for action in ('start', 'test-first', 'prove-cause')]
+        approved = self.freeze(steps, playbook='bug-fix')
+        self.assertEqual(mode.run(**approved, execute=capture)['status'], 'steps-complete')
+        start = ['-m', 'workbench.start', '--id', 'example', '--kind', 'bug']
+        self.assertEqual(observed, [start, start + ['--require-regression'], start + ['--require-root-cause']])
 
     def test_handoff_preserves_receipt_and_reruns_are_idempotent(self):
         approved = self.freeze([self.checked, self.attached])

@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 import time
 
-from workbench import autopilot, cli, delivery, pickup, pr_watch, run_control, start
+from workbench import autopilot, cli, delivery, pickup, pr_watch, run_control, start, tdd
 from workbench.task_lock import TaskBusy, task_lock
 
 
@@ -44,8 +44,9 @@ def _binding(task, data):
     if any(type(data['limits'].get(key)) is not int or data['limits'][key] < 1
            for key in ('seconds', 'iterations')):
         raise RunError('autonomous execution requires positive original time and iteration limits')
+    tdd.require_intake(data, stage)
     fields = {key: data.get(key) for key in SNAPSHOT_FIELDS}
-    for key in ('root_cause', 'coverage_swarm', 'intent_review'):
+    for key in ('root_cause', 'coverage_swarm', 'intent_review', 'require_regression'):
         if key in data:
             fields[key] = data[key]
     fields.update(criteria_sha256=cli.criteria_digest(data), base_digest=stage['base_digest'],

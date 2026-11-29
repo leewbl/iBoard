@@ -21,8 +21,8 @@ def stages(module, **effects):
             for name, effect in effects.items()}
 
 
-def start(kind):
-    return Action('start', fixed=('--kind', kind), effect='selected-task')
+def start(kind, *requirements):
+    return Action('start', fixed=('--kind', kind, *requirements), effect='selected-task')
 
 
 PLAYBOOKS = {
@@ -42,7 +42,9 @@ PLAYBOOKS = {
     'babysit': Playbook('Observe PR CI, conflicts, reviews and readiness or wait on a selected PR.', 'pr-status',
         {name: Action('pr_watch', fixed=('--mode', name), effect='observe')
          for name in ('check', 'drive', 'threads-only')}),
-    'bug-fix': Playbook('Reproduce and repair a reported observable fault.', 'fix-bug', {'start': start('bug')}),
+    'bug-fix': Playbook('Reproduce and repair a reported observable fault.', 'fix-bug',
+        {'start': start('bug'), 'test-first': start('bug', '--require-regression'),
+         'prove-cause': start('bug', '--require-root-cause')}),
     'eval': Playbook('Blindly compare multiple implementations or models under a shared rubric.', 'blind-eval',
         stages('blind_eval', freeze='local', run='local', audit='observe')),
     'feature': Playbook('Design and implement a product requirement or capability.', 'build-feature',

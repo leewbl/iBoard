@@ -54,6 +54,12 @@ class AdoptionTests(unittest.TestCase):
             return adopt.create(legacy_task=self.old, task_id='new', tasks_root=self.root / 'tasks',
                 workspaces_root=self.root / 'workspaces', image='baseline', pr_repo='alice/fork', **kwargs)
 
+    def test_missing_intake_cannot_turn_a_required_regression_into_a_legacy_task(self):
+        cli.write(self.old, {**cli.read(self.old), 'require_regression': True})
+        with self.assertRaisesRegex(adopt.AdoptionError, 'required regression'):
+            self.create()
+        self.assertFalse((self.root / 'tasks' / 'new').exists())
+
     def test_rebinds_input_and_preserves_baseline_candidate_and_old_task(self):
         old_bytes = self.old.read_bytes()
         result = self.create()

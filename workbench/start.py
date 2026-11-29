@@ -11,13 +11,24 @@ import shutil
 import subprocess
 import sys
 
-from workbench import autopilot, cli, feature_context, model_profiles, run_control, workflow
+from workbench import autopilot, cli, feature_context, model_profiles, run_control, tdd, workflow
 from workbench.task_lock import task_lock, TaskBusy
 from model import glm_vision
 
 
 class StartError(Exception):
     pass
+
+
+def _pinned_image(inspected):
+    try:
+        row, = json.loads(inspected.stdout)
+        image = row['Id']
+        if inspected.returncode or not re.fullmatch(r'sha256:[0-9a-f]{64}', image):
+            raise ValueError('invalid local image')
+        return image
+    except (KeyError, TypeError, ValueError) as error:
+        raise StartError('verification requires a pinned local image ID') from error
 
 
 def _read_input_stage(task):
@@ -110,6 +121,7 @@ def _resume_locked(task_path, *, run, vision):
         if cli.enforce_budget(data):
             raise StartError('task budget exceeded; an explicitly authorized increase is required')
         stage = _read_input_stage(task)
+        tdd.require_intake(data, stage)
         model_profiles.intake(task, data, stage)
         feature_context.read(data)
         data['status'] = 'running'
@@ -173,7 +185,7 @@ def start(*, task_id, repo, issue_file=None, issue_url=None, source=None, kind, 
           local_verification=None, implementer='glm-implementer', feature_manifest=None, feature_sha256=None,
           feature_arena_out=None, visual_baseline=None, visual_baseline_sha256=None,
           refactor_contract=None, refactor_contract_sha256=None,
-          prepare_only=False, require_root_cause=False, swarm_manifest=None, swarm_sha256=None,
+          prepare_only=False, require_root_cause=False, require_regression=False, swarm_manifest=None, swarm_sha256=None,
           model_profile=None, model_profile_sha256=None,
           prepare=workflow.prepare, run=autopilot.run,
           fetch=read_issue_url, vision=glm_vision.describe):
@@ -185,6 +197,8 @@ def start(*, task_id, repo, issue_file=None, issue_url=None, source=None, kind, 
         raise StartError('task kind, surface and positive limits are required')
     if require_root_cause and (kind != 'bug' or verification_target is not None):
         raise StartError('causal verification requires a new bug task')
+    if type(require_regression) is not bool or (require_regression and (kind != 'bug' or verification_target is not None)):
+        raise StartError('required focused regression must be selected as a boolean for a new bug task')
     selected_profile = None
     if model_profile is not None or model_profile_sha256 is not None:
         try:
@@ -318,14 +332,14 @@ def start(*, task_id, repo, issue_file=None, issue_url=None, source=None, kind, 
         raise StartError('cannot inspect the local Docker image') from error
     if inspected.returncode:
         raise StartError('Docker image must already exist locally')
-    if require_root_cause:
+    if require_root_cause or require_regression:
+        image = _pinned_image(inspected)
+    if require_regression and candidate_image:
         try:
-            selected_image, = json.loads(inspected.stdout)
-            image = selected_image['Id']
-            if not re.fullmatch(r'sha256:[0-9a-f]{64}', image):
-                raise ValueError('invalid image identity')
-        except (KeyError, TypeError, ValueError) as error:
-            raise StartError('causal verification requires a pinned local image ID') from error
+            candidate_image = _pinned_image(subprocess.run(['docker', 'image', 'inspect', '--', candidate_image],
+                                                           capture_output=True, timeout=min(20, remaining()), check=False))
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise StartError('cannot inspect the selected local regression candidate image') from error
     if refactor_input:
         try:
             selected_image, = json.loads(inspected.stdout)
@@ -364,6 +378,8 @@ def start(*, task_id, repo, issue_file=None, issue_url=None, source=None, kind, 
                    ci_skip_policy=ci_skip_policy, ci_skip_reason=ci_skip_reason, **baseline)
     task = Path(info['task'])
     request = task.parent / 'issue.txt'
+    run_settings = {'image': image, 'pr_repo': pr_repo, 'source_mode': source_mode,
+                    'candidate_image': candidate_image, 'build_source_image': build_source_image, 'memory_mb': memory_mb}
     sys.stdout.write(json.dumps({'event': 'task-created', **info}, ensure_ascii=False) + '\n')
     sys.stdout.flush()
     try:
@@ -371,6 +387,9 @@ def start(*, task_id, repo, issue_file=None, issue_url=None, source=None, kind, 
             try:
                 data = cli.read(task)
                 data['impact_review'] = 'runtime-v1'
+                if require_regression:
+                    data['require_regression'] = True
+                    data['regression_settings'] = tdd.regression_settings(run_settings)
                 model_reference = model_profiles.snapshot(task, data, selected_profile) if selected_profile else None
                 if require_root_cause:
                     from workbench import bug_cause
@@ -429,12 +448,12 @@ def start(*, task_id, repo, issue_file=None, issue_url=None, source=None, kind, 
                 stage = {
                     'schema': cli.SCHEMA, 'phase': 'screenshots' if screenshots else 'ready', 'descriptions': [],
                     'base_digest': cli.digest(base), 'input_digest': autopilot._input_digest(task),
-                    'run_settings': {'image': image, 'pr_repo': pr_repo, 'source_mode': source_mode,
-                                     'candidate_image': candidate_image, 'build_source_image': build_source_image,
-                                     'memory_mb': memory_mb},
+                    'run_settings': run_settings,
                 }
                 if not screenshots:
                     stage['request_digest'] = cli.digest(request)
+                if require_regression:
+                    stage['require_regression'] = True
                 if require_root_cause:
                     stage['root_cause'] = bug_cause.MODE
                 if coverage is not None:
@@ -495,6 +514,7 @@ def main(argv=None):
     parser.add_argument('--publish-only', action='store_true', help='create the verified PR without waiting for CI or merging')
     parser.add_argument('--prepare-only', action='store_true', help='retain a paused intake without running the task')
     parser.add_argument('--require-root-cause', action='store_true', help='require an independent root-cause comparison for a new bug')
+    parser.add_argument('--require-regression', action='store_true', help='require a focused failing-before, passing-after test for a new bug')
     parser.add_argument('--swarm-manifest', help='required coverage manifest with baseline and candidate lanes')
     parser.add_argument('--swarm-sha256', help='approved SHA-256 of the coverage manifest')
     parser.add_argument('--model-profile', help='explicitly approved local role model profile')
@@ -538,7 +558,7 @@ def main(argv=None):
                    feature_arena_out=args.feature_arena_out, visual_baseline=args.visual_baseline,
                    visual_baseline_sha256=args.visual_baseline_sha256, refactor_contract=args.refactor_contract,
                    refactor_contract_sha256=args.refactor_contract_sha256, prepare_only=args.prepare_only,
-                   criteria=criteria, require_root_cause=args.require_root_cause,
+                   criteria=criteria, require_root_cause=args.require_root_cause, require_regression=args.require_regression,
                    swarm_manifest=args.swarm_manifest, swarm_sha256=args.swarm_sha256,
                    model_profile=args.model_profile, model_profile_sha256=args.model_profile_sha256)
     print(json.dumps(result, ensure_ascii=False, indent=2))

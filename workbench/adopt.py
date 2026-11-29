@@ -37,6 +37,8 @@ def create(*, legacy_task, task_id, tasks_root, workspaces_root, image, pr_repo,
         if any((legacy.parent / name).exists() or (legacy.parent / name).is_symlink()
                for name in ('input-stage.json', 'autopilot.json')):
             raise AdoptionError('task has retained workflow state; use normal resume')
+        if 'require_regression' in old:
+            raise AdoptionError('required regression task is missing its retained intake; restore it before resuming')
         if (legacy.parent / 'inputs').exists() or (legacy.parent / 'inputs').is_symlink():
             raise AdoptionError('legacy attachments require explicit resnapshotting')
         request = legacy.parent / 'issue.txt'

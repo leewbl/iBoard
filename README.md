@@ -83,7 +83,7 @@ CLI 工作流已接入预算、受限恢复和 GitHub 交付；完整插件交�
 
 [生成项目验证技能](skills/create-verification-skill/SKILL.md)可把已有的源码锚点和真实场景封装为项目自己的功能地图。[维护验证技能](skills/maintain-verification-skill/SKILL.md)对照选定的 Git 版本逐条重跑，所有场景通过后才导出地图修订。
 
-[TDD 回归验证](skills/tdd/SKILL.md)支持独立 Node 测试和 OpenClaw 原生 Vitest。选用后，同一份测试先在干净基线触发指定断言，再在候选上通过。原生 Vitest 在基线只读挂入新用例，在候选直接运行已提交文件。工作台保留四份证据，交付前核对报告、独立复验和测试源码。
+[TDD 回归验证](skills/tdd/SKILL.md)支持独立 Node 测试和 OpenClaw 原生 Vitest。新建故障任务时加上 `--require-regression`，即可将测试先行列为交付条件。同一份测试必须先在干净基线触发指定断言，再在候选上通过。原生 Vitest 在基线只读挂入新用例，在候选直接运行已提交文件。工作台保留四份证据，交付前核对报告、独立复验和测试源码。
 
 [重构行为对照](skills/refactor/SKILL.md)在改代码前冻结用户可见的行为和允许改动的路径。断网 Docker 用同一份只读验证脚本逐个检查提交，对照退出码及 stdout、stderr 的原始字节。用 `workbench.start --kind refactor` 执行时，独立终审必须引用对照报告，PR 写入前还会重核原始证据。中间提交改变行为时，即使最终提交改回去，检查也会在该步拦下。
 

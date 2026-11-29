@@ -19,6 +19,8 @@ class PstackHelpTests(unittest.TestCase):
         expected = {
             'setup-models': 'model_profiles probe',
             'poteto-mode': 'poteto_mode list',
+            'test-first': 'start --kind bug --require-regression',
+            'prove-bug-cause': 'start --kind bug --require-root-cause',
             'ketchup-video': 'ketchup_video collect',
             'make-bot-ui': 'bot_ui create',
             'bro': 'intent_review collect --mode bro',

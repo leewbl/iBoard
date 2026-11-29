@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import sys
 
-from workbench import autopilot, cli, delivery, pr_watch, start, verify_pr
+from workbench import autopilot, cli, delivery, pr_watch, start, tdd, verify_pr
 from workbench.task_lock import observe_task_lock
 
 
@@ -27,6 +27,10 @@ def _proof_locked(repo, member, task):
     if data['base_commit'] != base or state.get('candidate_commit') != head:
         return {'status':'stale', 'reason':'local-evidence-does-not-match-the-current-pair'}
     stage = start._read_input_stage(task)
+    try:
+        tdd.require_intake(data, stage)
+    except tdd.RegressionError as error:
+        return {'status': 'unproven', 'reason': str(error)}
     if (stage['phase'] != 'ready' or state.get('issue_digest') != stage.get('request_digest')
             or state.get('input_digest') != stage.get('input_digest')):
         return {'status':'unproven', 'reason':'original-input-binding-unavailable'}

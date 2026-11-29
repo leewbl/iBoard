@@ -166,8 +166,9 @@ SCENARIOS = {
         'The custom runner sequences the approved units and exports local evidence for the normal delivery gates.'),
     'test-first': Scenario(
         'Use the same regression test before and after a fix', 'skills/tdd/SKILL.md',
-        'skills/tdd/SKILL.md', 'start --kind bug', 'Two baseline failures at the expected assertion and two isolated candidate passes',
-        'Ask for a focused deterministic regression in the bug request. There is no --tdd switch.'),
+        'skills/tdd/SKILL.md', 'start --kind bug --require-regression',
+        'Two baseline failures at the expected assertion and two isolated candidate passes for the same frozen test',
+        'For a new bug, describe the behavior the regression should assert. Missing test evidence blocks delivery.'),
     'refactor': Scenario(
         'Change code structure while preserving observed behavior', 'skills/poteto-mode/playbooks/refactoring.md',
         'skills/refactor/SKILL.md', 'refactor freeze', 'A frozen baseline and byte-for-byte receipts from each commit',

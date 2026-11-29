@@ -18,8 +18,8 @@ class ReplayError(ValueError):
 ERRORS = (*autonomous_run.ERRORS, local_gate.LocalGateError, stack_rebase.RebaseError)
 CONTRACT_FIELDS = ('id', 'kind', 'surface', 'source', 'original_source', 'implementer', 'started_at',
                    'limits', 'iterations', 'criteria', 'criterion_changes', 'impact_review',
-                   'required_ci_workflows', 'regression_test', 'publish_only', 'root_cause', 'coverage_swarm',
-                   'model_profile', 'intent_review')
+                   'required_ci_workflows', 'require_regression', 'regression_settings', 'regression_test', 'publish_only',
+                   'root_cause', 'coverage_swarm', 'model_profile', 'intent_review')
 
 
 def _regular(path):
@@ -166,6 +166,9 @@ def _prepare(root, original, old, old_state, stage, binding):
     state = {'schema': cli.SCHEMA, 'phase': 'reproduce' if data['kind'] == 'bug' else 'implement',
              'issue_digest': stage['request_digest'], 'input_digest': stage['input_digest'],
              'plan': old_state['plan'], 'baseline_replay': binding}
+    if data.get('require_regression'):
+        state['require_regression'] = True
+        state['regression_settings'] = data['regression_settings']
     if data.get('model_profile') is not None:
         model_profiles.intake(child, data, stage)
         state['model_profile'] = data['model_profile']

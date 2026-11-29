@@ -167,6 +167,46 @@ class WorkflowTests(unittest.TestCase):
         self.assertIsNone(report['observed_outcome'])
         self.assertEqual(cli.read(task)['evidence'], [])
 
+    def test_required_regression_rejects_wrong_image_mode_and_memory_at_direct_entry(self):
+        task = Path(self.prepare()['task'])
+        self.criterion(task)
+        image = 'sha256:' + 'a' * 64
+        settings = {'source_mode': 'workspace', 'image': image, 'candidate_image': None,
+                    'build_source_image': False, 'memory_mb': 1024}
+        data = cli.read(task)
+        spec = {'path': 'test.regression.test.mjs', 'source': 'assert(false, "WRONG"); console.log("FIXED");',
+                'red': 'WRONG', 'green': 'FIXED'}
+        cli.write(task, {**data, 'require_regression': True, 'regression_test': spec, 'regression_settings': settings})
+        cli.write(task.with_name('input-stage.json'), {'schema': cli.SCHEMA, 'require_regression': True,
+                                                       'run_settings': settings})
+        arguments = {'task': task, 'kind': 'tdd-red', 'source_mode': 'workspace', 'image': image,
+                     'memory_mb': 1024, 'command': tdd.COMMAND, 'timeout': 15, 'expect_exit': 1, 'marker': 'WRONG',
+                     'actor': 'verifier', 'description': 'Check regression'}
+        for change in ({'image': 'sha256:' + 'b' * 64}, {'source_mode': 'image'}, {'memory_mb': 2048}):
+            with self.subTest(change=change), self.assertRaisesRegex(tdd.RegressionError, 'frozen environment'):
+                workflow.run_check(**{**arguments, **change}, runner=lambda *a, **k: self.fail('runner invoked'))
+        self.assertFalse(list(task.parent.glob('tdd-red-*.json')))
+        with self.assertRaisesRegex(tdd.RegressionError, 'frozen environment'):
+            workflow.run_check(**arguments, runner=lambda *a, **k: {'image': image, 'memory_mb': 256})
+        report, = task.parent.glob('tdd-red-*.json')
+        self.assertEqual(cli.read(report)['memory_mb'], 256)
+        self.assertEqual(cli.read(task)['evidence'], [])
+
+    def test_required_regression_uses_builds_for_the_replayed_baseline_and_exact_candidate(self):
+        seed, red, green = ['sha256:' + c * 64 for c in 'abc']
+        base, head = '0' * 40, '1' * 40
+        settings = {'source_mode': 'image', 'image': seed, 'candidate_image': None,
+                    'build_source_image': True, 'memory_mb': 3500}
+        data = {'base_commit': base, 'baseline_replay': {'origin': {'base': '2' * 40}},
+                'regression_settings': settings,
+                'regression_baseline_image': {'commit': base, 'base_image': seed, 'image': red},
+                'regression_candidate_image': {'commit': head, 'base_image': red, 'image': green}}
+        tdd.verify_environment(data, 'tdd-red', 'image', red, 3500, base)
+        tdd.verify_environment(data, 'tdd-green', 'image', green, 3500, head)
+        for kind, image, commit in [('tdd-red', seed, base), ('tdd-green', red, head), ('tdd-green', green, base)]:
+            with self.subTest(kind=kind, image=image, commit=commit), self.assertRaises(tdd.RegressionError):
+                tdd.verify_environment(data, kind, 'image', image, 3500, commit)
+
     def test_prepare_creates_independent_worktree_without_touching_original(self):
         result = self.prepare()
         self.assertEqual(Path(result['workspace'], 'app.txt').read_text(), 'before\n')

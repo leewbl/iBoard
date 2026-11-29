@@ -287,13 +287,14 @@ def close_verified_issue(task_path, repo, pr_number, github=None, *, replay_auth
     return {'closed': True, 'issue': issue, 'already_closed': False}
 
 
-def _valid_run(evidence, actor, kind, commit, repo, *, regression=None):
+def _valid_run(evidence, actor, kind, commit, repo, *, regression=None, report=None):
     if evidence['actor'] != actor or evidence['kind'] != kind or evidence['commit'] != commit:
         return False
-    try:
-        report = json.loads(Path(evidence['path']).read_text())
-    except (OSError, ValueError):
-        return False
+    if report is None:
+        try:
+            report = json.loads(Path(evidence['path']).read_text())
+        except (OSError, ValueError):
+            return False
     marker = report.get('expected_marker')
     output = str(report.get('stdout', '')) + '\n' + str(report.get('stderr', ''))
     source_mode = report.get('source_mode')
@@ -321,6 +322,53 @@ def _valid_run(evidence, actor, kind, commit, repo, *, regression=None):
             and (kind != 'reproduction' or bool(marker)))
 
 
+def _regression_pair(data, refs, verifier, kind, commit, seen_paths, containers):
+    from workbench import tdd
+    actors = (data['implementer'], verifier)
+    if actors[0] == actors[1]:
+        raise DeliveryError('focused regression requires an independent verifier')
+    environments = set()
+    for actor, ref in zip(actors, refs):
+        if not isinstance(ref, dict) or not isinstance(ref.get('path'), str):
+            raise DeliveryError('focused regression report is missing')
+        path = ref['path']
+        if path in seen_paths:
+            raise DeliveryError('focused regression requires a separate report for each execution')
+        seen_paths.add(path)
+        raw = Path(path).read_bytes()
+        report = json.loads(raw)
+        digest = hashlib.sha256(raw).hexdigest()
+        if (not isinstance(report, dict) or report.get('schema') != cli.SCHEMA or digest != ref.get('sha256')
+                or not any(item.get('path') == path and item.get('sha256') == digest
+                           and not item.get('superseded') and _valid_run(
+                               item, actor, kind, commit, data['repo'], regression=data['regression_test'], report=report)
+                           for item in data['evidence'])):
+            raise DeliveryError('focused regression run is invalid or no longer matches its evidence')
+        if data.get('require_regression'):
+            tdd.verify_environment(data, kind, report.get('source_mode'), report.get('image'),
+                                   report.get('memory_mb'), commit)
+            container = report.get('create_stdout')
+            if (not isinstance(container, str) or not re.fullmatch(r'[0-9a-f]{64}', container.strip())
+                    or report.get('create_stdout_truncated') is not False or container.strip() in containers):
+                raise DeliveryError('required regression needs a fresh Docker container per execution')
+            containers.add(container.strip())
+        environments.add((report['source_mode'], report['image']))
+    if len(environments) != 1:
+        raise DeliveryError('focused regression roles used different execution environments')
+    return environments.pop()
+
+
+def validate_regression_baseline(data, paths, verifier):
+    """Require both registered, independently failed test runs before permitting edits."""
+    if not isinstance(paths, list) or len(paths) != 2 or not all(isinstance(path, str) for path in paths):
+        raise DeliveryError('both failing baseline regression reports are required')
+    try:
+        refs = [{'path': path, 'sha256': cli.digest(path)} for path in paths]
+        _regression_pair(data, refs, verifier, 'tdd-red', data['base_commit'], set(), set())
+    except (OSError, KeyError, TypeError, ValueError, cli.WorkbenchError) as error:
+        raise DeliveryError(str(error)) from error
+
+
 def validate_regression(data, head, reports, assessments, verifier):
     """Check the unchanged test and both roles' execution records before delivery."""
     from workbench import tdd
@@ -329,30 +377,18 @@ def validate_regression(data, head, reports, assessments, verifier):
         tdd.verify_test(data['repo'], spec, head)
         tdd.require_native_context(data, spec, 'image', head, 'tdd-green')
         tdd.validate_citations(assessments)
-        seen = set()
-        modes = set()
-        images = {}
+        seen_paths = set()
+        containers = set()
+        environments = {}
         for label, kind in tdd.REPORTS.items():
             commit = data['base_commit'] if kind == 'tdd-red' else head
-            for key, actor in ((label, verifier), (label + '_OWNER', data['implementer'])):
-                ref = reports.get(key)
-                if not isinstance(ref, dict) or not isinstance(ref.get('path'), str):
-                    raise tdd.RegressionError('focused regression report is missing')
-                path = ref['path']
-                if (path in seen or cli.digest(path) != ref.get('sha256')
-                        or not any(item.get('path') == path and item.get('sha256') == ref['sha256']
-                                   and not item.get('superseded') and _valid_run(
-                                       item, actor, kind, commit, data['repo'], regression=spec)
-                                   for item in data['evidence'])):
-                    raise tdd.RegressionError('focused regression run is invalid or no longer matches its evidence')
-                seen.add(path)
-                run = cli.read(Path(path))
-                modes.add(run['source_mode'])
-                images.setdefault(kind, set()).add(run['image'])
-        if (len(modes) != 1 or any(len(ids) != 1 for ids in images.values())
-                or (modes == {'workspace'} and images['tdd-red'] != images['tdd-green'])):
+            refs = (reports.get(label + '_OWNER'), reports.get(label))
+            environments[kind] = _regression_pair(data, refs, verifier, kind, commit, seen_paths, containers)
+        red_mode, red_image = environments['tdd-red']
+        green_mode, green_image = environments['tdd-green']
+        if red_mode != green_mode or (red_mode == 'workspace' and red_image != green_image):
             raise tdd.RegressionError('focused regression roles used different execution environments')
-    except (OSError, TypeError, ValueError, cli.WorkbenchError) as error:
+    except (OSError, KeyError, TypeError, ValueError, cli.WorkbenchError) as error:
         raise DeliveryError(str(error)) from error
 
 
@@ -472,6 +508,8 @@ def validate_phase_citations(assessments, reports, required):
 def _independent_verification(data, target, *, destination=None):
     """Require a structured PASS and independent container reruns, not a name alone."""
     from workbench import bug_cause, feature_context, phase_contract, swarm, tdd, visual_parity
+    if data.get('require_regression') and data.get('regression_test') is None:
+        raise DeliveryError('required focused regression test is missing')
     is_refactor = data.get('kind') == 'refactor'
     if not is_refactor and ('refactor_contract' in data or 'refactor_result' in data):
         raise DeliveryError('refactoring evidence requires a refactor task')
@@ -575,6 +613,12 @@ def _independent_verification(data, target, *, destination=None):
                 continue
             bug_cause.validate(data, target, report.get('causal_verification'), actor)
             swarm.require_task(data, target, report.get('coverage_swarm'))
+            if data.get('require_regression'):
+                settings = data.get('regression_settings')
+                if not isinstance(settings, dict) or report.get('regression_settings') != settings:
+                    continue
+            elif 'regression_settings' in report or 'regression_settings' in data:
+                continue
             if data.get('regression_test') is not None:
                 if (report.get('regression_sha256') != tdd.digest(data['regression_test'])
                         or cli.digest(item['path']) != item['sha256']):
@@ -621,11 +665,14 @@ def _independent_verification(data, target, *, destination=None):
 def recheck_refactor_write(task_path, expected, head, destination, review):
     """Keep the same approved contract and independent review before remote mutations."""
     require_refactor_intake(task_path, expected)
-    if expected.get('root_cause') or expected.get('coverage_swarm'):
+    runtime_modes = ('root_cause', 'coverage_swarm', 'require_regression')
+    if any(expected.get(key) for key in runtime_modes):
         latest = cli.read(Path(task_path))
         require_refactor_intake(task_path, latest)
-        if any(latest.get(key) != expected.get(key) for key in ('root_cause', 'coverage_swarm')) or _independent_verification(
-                latest, head, destination=destination) != review:
+        if (any(latest.get(key) != expected.get(key) for key in runtime_modes)
+                or (expected.get('require_regression') and any(latest.get(key) != expected.get(key)
+                    for key in ('regression_test', 'regression_settings', 'regression_baseline_image', 'regression_candidate_image')))
+                or _independent_verification(latest, head, destination=destination) != review):
             raise DeliveryError('independent runtime evidence changed before GitHub write')
     if expected.get('kind') != 'refactor':
         return
@@ -649,16 +696,19 @@ def require_refactor_intake(task_path, data):
             raise DeliveryError('frozen causal verification intake is missing before GitHub operation')
         if data.get('coverage_swarm'):
             raise DeliveryError('frozen coverage swarm intake is missing before GitHub operation')
+        if 'require_regression' in data or 'regression_settings' in data:
+            raise DeliveryError('required focused regression intake is missing before GitHub operation')
         return
     try:
         stage = cli.read(path)
     except (AttributeError, OSError, TypeError, cli.WorkbenchError) as error:
         raise DeliveryError('task intake could not be verified before GitHub operation') from error
-    from workbench import bug_cause, swarm
+    from workbench import bug_cause, swarm, tdd
     try:
+        tdd.require_intake(data, stage)
         bug_cause.require_intake(data, stage)
         swarm.intake(data, stage)
-    except (bug_cause.CauseError, *swarm.ERRORS) as error:
+    except (tdd.RegressionError, bug_cause.CauseError, *swarm.ERRORS) as error:
         raise DeliveryError(str(error)) from error
     if 'refactor_contract' in stage or data.get('kind') == 'refactor':
         if (data.get('kind') != 'refactor' or not stage.get('refactor_contract')

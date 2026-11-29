@@ -12,15 +12,27 @@ COMMAND = ['node', '/workbench-regression/check.mjs']
 VITEST = 'openclaw-vitest'
 KINDS = ('tdd-red', 'tdd-green')
 REPORTS = {'TDD_RED': 'tdd-red', 'TDD_GREEN': 'tdd-green'}
-PLAN_INSTRUCTION = (
-    'If a cheap standalone Node regression test can exercise the actual bug, also return '
+STANDALONE_IMPORT_EXAMPLE = """import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+const subject = await import(pathToFileURL(resolve(process.cwd(), 'src/subject.mjs')).href);"""
+STANDALONE_INSTRUCTION = (
+    'For a standalone Node regression test return '
     '"tdd":{"path":"scripts/example.regression.test.mjs","source":"complete ESM source",'
     '"red":"specific assertion message","green":"specific success marker"}. Use node:assert/strict, '
-    'load real project code via an absolute path derived from process.cwd(), assert the intended '
-    'behavior with the red message, and print the green marker only after the assertion. '
+    'assert the intended behavior with the red message, and print the green marker only after the assertion. '
+    'Node executes the frozen script at /workbench-regression/check.mjs with the project root as process.cwd(). '
+    'File-relative imports and import.meta.url resolve beside that external harness. Load application modules '
+    'from the project root instead. Adapt this example to the tracked module and its real exports:\n'
+    + STANDALONE_IMPORT_EXAMPLE + '\n'
     'The same frozen test runs first on the clean baseline and then on the candidate. '
     'Keep the ordinary reproduction, resolution, and neighboring tests in the plan. '
-    'Omit tdd if this focused test is impractical; an ordinary executable reproduction is still required.\n'
+)
+PLAN_INSTRUCTION = (STANDALONE_INSTRUCTION +
+                    'Omit tdd if this focused test is impractical; an ordinary executable reproduction is still required.\n')
+REQUIRED_INSTRUCTION = (
+    'The selected task requires a focused regression. Include a tdd contract in the plan. '
+    'If no supported test can demonstrate the original fault, return status blocked and explain why. '
+    + STANDALONE_INSTRUCTION + '\n'
 )
 VITEST_INSTRUCTION = (
     'For an OpenClaw change with an existing Vitest project, first consider a native test. Return '
@@ -36,6 +48,59 @@ VITEST_INSTRUCTION = (
 
 class RegressionError(cli.WorkbenchError):
     pass
+
+
+def regression_settings(settings):
+    fields = ('image', 'candidate_image', 'source_mode', 'memory_mb', 'build_source_image')
+    if not isinstance(settings, dict) or not all(key in settings for key in fields):
+        raise RegressionError('required focused regression settings are missing')
+    image, candidate, mode, memory, build = (settings[key] for key in fields)
+    if (not isinstance(image, str) or not re.fullmatch(r'sha256:[0-9a-f]{64}', image)
+            or (candidate is not None and (
+                not isinstance(candidate, str) or not re.fullmatch(r'sha256:[0-9a-f]{64}', candidate)))
+            or mode not in ('workspace', 'image') or type(memory) is not int or not 128 <= memory <= 8192
+            or type(build) is not bool or (candidate is not None and build)
+            or (mode == 'workspace' and (candidate is not None or build))):
+        raise RegressionError('required focused regression settings are invalid')
+    return {key: settings[key] for key in fields}
+
+
+def require_intake(data, stage):
+    if 'require_regression' not in data and 'require_regression' not in stage and 'regression_settings' not in data:
+        return False
+    if (data.get('require_regression') is not True or stage.get('require_regression') is not True
+            or data.get('kind') != 'bug' or any(data.get(key) is not None for key in
+                                               ('adoption', 'phase_binding', 'verification_target'))):
+        raise RegressionError('required focused regression differs from the approved new bug intake')
+    frozen = data.get('regression_settings')
+    if regression_settings(frozen) != frozen or frozen != regression_settings(stage.get('run_settings')):
+        raise RegressionError('required focused regression settings differ from the frozen intake')
+    return True
+
+
+def baseline_image(data):
+    settings = regression_settings(data.get('regression_settings'))
+    if settings['source_mode'] == 'image' and data.get('baseline_replay'):
+        return _built_image(data.get('regression_baseline_image'), data['base_commit'], settings['image'])
+    return settings['image']
+
+
+def verify_environment(data, kind, source_mode, image, memory_mb, commit):
+    settings = regression_settings(data.get('regression_settings'))
+    expected = baseline_image(data)
+    if kind == 'tdd-green':
+        expected = (_built_image(data.get('regression_candidate_image'), commit, expected)
+                    if settings['build_source_image'] else settings['candidate_image'] or expected)
+    if (kind not in KINDS or source_mode != settings['source_mode'] or type(memory_mb) is not int
+            or memory_mb != settings['memory_mb'] or image != expected):
+        raise RegressionError('focused regression execution differs from its frozen environment')
+
+
+def _built_image(binding, commit, base_image):
+    if (not isinstance(binding, dict) or binding.get('commit') != commit or binding.get('base_image') != base_image
+            or not isinstance(binding.get('image'), str) or not re.fullmatch(r'sha256:[0-9a-f]{64}', binding['image'])):
+        raise RegressionError('focused regression lacks a matching source image build')
+    return binding['image']
 
 
 def contract(spec):

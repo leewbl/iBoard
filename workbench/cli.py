@@ -299,7 +299,9 @@ def evidence_gate(data, expected):
             blast_radius.require(data, target)
         except WorkbenchError as error:
             issues.append(str(error))
-    if data.get('regression_test') is not None:
+    if data.get('require_regression') and data.get('regression_test') is None:
+        issues.append('required focused regression test is missing')
+    if data.get('require_regression') or data.get('regression_test') is not None:
         required.update(('tdd-red', 'tdd-green'))
     required.add('screenshot' if data['surface'] == 'ui' else 'runtime-log')
     for missing in sorted(required - kinds):
