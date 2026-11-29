@@ -5,6 +5,9 @@ import re
 
 
 PREFIX = 'IBOARD_RESULT '
+DRIVER_PASSAGES = 'driver-passages-v2'
+GROUNDED_VERDICTS = 'grounded-check-verdicts-v3'
+PASSAGE_PROTOCOLS = (DRIVER_PASSAGES, GROUNDED_VERDICTS)
 MAX_EXAMPLES = 10
 NAME = re.compile(r'[a-z][a-z0-9-]{0,30}')
 FIELD = re.compile(r'[a-zA-Z][a-zA-Z0-9_]{0,30}')
@@ -142,10 +145,37 @@ def challenges(plan, config, observations):
     return cases
 
 
-def review_prompt(cases, intent):
+def driver_passages(source):
+    return {f'D{i}': line[:1000] for i, line in enumerate(source['text'].splitlines(), 1)
+            if len(line[:1000].strip()) >= 6}
+
+
+def review_prompt(cases, intent, sources=None, *, protocol=None):
     pending = {key: value for key, value in cases.items() if value['observation'] == 'needs-review'}
     if not pending:
         return ''
+    if protocol in PASSAGE_PROTOCOLS:
+        drivers = {ident: {'path': sources[ident]['path'], 'sha256': sources[ident]['sha256'],
+                           'lines': driver_passages(sources[ident])} for ident in pending}
+        check_instruction = ('For each checks entry, verdict must be the literal clear or blocked. A repeated '
+                             'wrong result that contradicts the requirement takes blocked, with overall verdict '
+                             'blocked. A check verdict describes acceptance; stdout may separately describe a mismatch. '
+                             if protocol == GROUNDED_VERDICTS else '')
+        return ('\nADJUDICATE OPTIONAL PREDICTIONS. A repeated mismatch to a prediction is a hypothesis. '
+                + check_instruction +
+                'For every pending ID add one example_assessments object with exactly: id, disposition, '
+                'issue_line, expected, actual, driver_line, observations, reason. Use the original issue line '
+                'identifier (I-number) and select ONE D-number from drivers[id].lines which shows how this '
+                'driver invokes the product or observes its output. The D-number is resolved to the frozen '
+                'driver source. Changed-product L-numbers and product-source quotations cannot establish '
+                'which driver ran. Copy expected as one JSON scalar, and actual as the one observed JSON '
+                'scalar shared by the two runs. Example: if A and B both observed 2, actual is 2. '
+                'For observations use ["a","b"]. Explain how this behavior follows or violates the original '
+                'requirement. Use contradicts-requirement for a demonstrated defect (blocked check), '
+                'satisfies-requirement when a false OPTIONAL prediction is disproved by the original '
+                'requirement (clear check), or unsupported for ambiguity (blocked check). Never dismiss a '
+                'failure of a required catalog check.\n' + json.dumps({
+                    'pending': pending, 'original_issue_lines': issue_lines(intent), 'drivers': drivers}, ensure_ascii=False))
     return ('\nADJUDICATE OPTIONAL PREDICTIONS. A repeated mismatch to a proposed value is a hypothesis. '
             'Check the original requirement, the tracked driver assertions and both observed values. '
             'Add example_assessments with exactly one object for each pending ID. Required fields are '
@@ -159,33 +189,53 @@ def review_prompt(cases, intent):
             + json.dumps({'pending': pending, 'original_issue_lines': issue_lines(intent)}, ensure_ascii=False))
 
 
-def assess(answer, cases, sources, intent):
+def assess(answer, cases, sources, intent, *, protocol=None):
     pending = {key for key, case in cases.items() if case['observation'] == 'needs-review'}
     if not pending:
         return answer, {}
     if not isinstance(answer, dict) or not isinstance(answer.get('example_assessments'), list):
         raise ValueError('independent reviewer omitted functional example adjudication')
-    expected_keys = {'id', 'disposition', 'issue_line', 'expected', 'actual', 'source_quote', 'observations', 'reason'}
+    common_keys = {'id', 'disposition', 'issue_line', 'expected', 'actual', 'observations', 'reason'}
     verdicts = {'contradicts-requirement': 'blocked', 'satisfies-requirement': 'clear', 'unsupported': 'blocked'}
     checks = {check['id']: check['verdict'] for check in answer['checks']}
     original = issue_lines(intent)
-    assessed = {}
+    assessed, normalized = {}, {}
     for row in answer['example_assessments']:
-        if not isinstance(row, dict) or set(row) != expected_keys or row['id'] not in pending or row['id'] in assessed:
+        if not isinstance(row, dict):
+            raise ValueError('invalid functional adjudication')
+        source_field = 'driver_line' if protocol in PASSAGE_PROTOCOLS and 'driver_line' in row else 'source_quote'
+        if set(row) != common_keys | {source_field} or row['id'] not in pending or row['id'] in assessed:
             raise ValueError('example assessment IDs or fields do not match the repeated observations')
         ident = row['id']
-        quote = row['source_quote']
-        if (row['disposition'] not in verdicts or verdicts[row['disposition']] != checks.get(ident)
+        quote = (driver_passages(sources[ident]).get(row[source_field])
+                 if source_field == 'driver_line' else row[source_field])
+        actual = row['actual']
+        if protocol in PASSAGE_PROTOCOLS and isinstance(actual, list):
+            # challenges() only sends mismatches with two identical, independently checked observations.
+            if len(actual) != 2 or any(canonical(value) != canonical(cases[ident]['actual']) for value in actual):
+                raise ValueError('per-run values do not match both independent observations')
+            actual = actual[0]
+        check_verdict = checks.get(ident)
+        translate = (protocol == GROUNDED_VERDICTS and check_verdict == 'mismatch'
+                     and answer.get('verdict') == 'blocked' and row['disposition'] == 'contradicts-requirement')
+        if (row['disposition'] not in verdicts or verdicts[row['disposition']] != ('blocked' if translate else check_verdict)
                 or row['issue_line'] not in original or row['observations'] != ['a', 'b']
                 or canonical(row['expected']) != canonical(cases[ident]['expected'])
-                or canonical(row['actual']) != canonical(cases[ident]['actual'])
+                or canonical(actual) != canonical(cases[ident]['actual'])
                 or not isinstance(quote, str) or not 6 <= len(quote.strip()) <= 1000 or quote not in sources[ident]['text']
                 or not isinstance(row['reason'], str) or not row['reason'].strip() or len(row['reason']) > 1000):
             raise ValueError('functional adjudication lacks consistent check, requirement, source, or observed values')
-        assessed[ident] = {**row, 'issue_quote': original[row['issue_line']]}
+        assessed[ident] = {**row, 'source_quote': quote, 'actual': actual, 'issue_quote': original[row['issue_line']]}
+        if translate:
+            normalized[ident] = 'blocked'
+            assessed[ident]['reported_check_verdict'] = check_verdict
     if set(assessed) != pending:
         raise ValueError('independent reviewer did not adjudicate every repeated new mismatch')
-    return {k: v for k, v in answer.items() if k != 'example_assessments'}, assessed
+    standard = {k: v for k, v in answer.items() if k != 'example_assessments'}
+    if normalized:
+        standard['checks'] = [{**check, 'verdict': normalized.get(check['id'], check['verdict'])}
+                              for check in answer['checks']]
+    return standard, assessed
 
 
 def dispositions(cases, roles, assessments):

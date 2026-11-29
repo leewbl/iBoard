@@ -337,7 +337,7 @@ class InterrogateTests(unittest.TestCase):
         if disposition:
             reply['example_assessments'] = [{
                 'id': fresh['id'], 'disposition': disposition, 'issue_line': 'I1', 'expected': fresh['example']['expected'],
-                'actual': actual, 'source_quote': "import state from './state.mjs';", 'observations': ['a', 'b'],
+                'actual': actual, 'driver_line': 'D1', 'observations': ['a', 'b'],
                 'reason': 'The driver reads the actual state after initialization; compare it with the requested active state.'}]
         return self._profile_reply(route, reply)
 
@@ -363,6 +363,9 @@ class InterrogateTests(unittest.TestCase):
             if expected_status == 'clear':
                 kwargs = dict(repo=self.repo, baseline=self.baseline, candidate=self.candidate, request_sha256=self.digest)
                 self.assertEqual(interrogate.validate_receipt(output/'result.json', result, **kwargs)['status'], 'clear')
+                downgraded = {key: value for key, value in result.items() if key != 'example_review_protocol'}
+                with self.assertRaisesRegex(ValueError, 'recorded example dispositions'):
+                    interrogate.validate_receipt(output/'result.json', downgraded, **kwargs)
                 verdict['reviews']['reviewer-1']['reason'] = 'Edited after the review.'
                 with self.assertRaisesRegex(ValueError, 'recorded example dispositions'):
                     interrogate.validate_receipt(output/'result.json', result, **kwargs)
@@ -396,6 +399,86 @@ class InterrogateTests(unittest.TestCase):
                          {'expected': True}, {'observations': ['a']}, {'disposition': 'satisfies-requirement'}):
             with self.subTest(override=override), self.assertRaises(ValueError):
                 assess({**row, **override})
+
+    def test_tray_review_protocol_replays_original_and_resolves_new_driver_references(self):
+        # Grounding shapes returned by the two reviewers in the six-cup packing experiment.
+        source = ('const stdout = execFileSync(process.execPath, [new URL("./cli.mjs", import.meta.url).pathname, '
+                  'String(cups)], { encoding: "utf8" });\n'
+                  'console.log("IBOARD_RESULT " + JSON.stringify(JSON.parse(stdout)));')
+        sources = {'trays': {'path': 'observe.mjs', 'sha256': interrogate._hash(source), 'text': source}}
+        requirement = 'Exactly full trays do not add an empty tray.'
+        rejected_quote = 'return cups === 0 ? 0 : Math.floor(cups / 6) + 1;'
+        cases = {'trays': {'observation': 'needs-review', 'expected': 1, 'actual': 2}}
+        base = {'id': 'trays', 'issue_line': 'I1', 'expected': 1, 'actual': 2,
+                'disposition': 'contradicts-requirement', 'observations': ['a', 'b'],
+                'reason': 'Six cups fill a single tray and the CLI reported two.'}
+
+        def review(protocol, **row):
+            return interrogate_examples.assess({'checks': [{'id': 'trays', 'verdict': 'blocked'}],
+                'example_assessments': [{**base, **row}]}, cases, sources, requirement, protocol=protocol)[1]['trays']
+
+        v2 = interrogate_examples.DRIVER_PASSAGES
+        for protocol in (None, v2):
+            with self.assertRaises(ValueError):
+                review(protocol, source_quote=rejected_quote)
+        with self.assertRaises(ValueError):
+            review(None, actual=[2, 2], source_quote=source)
+        self.assertEqual(review(None, source_quote=source)['source_quote'], source)
+        self.assertEqual(review(v2, actual=[2, 2], source_quote=source)['actual'], 2)
+        self.assertEqual(review(v2, driver_line='D1')['source_quote'], source.splitlines()[0])
+        self.assertEqual(review(v2, driver_line='D2')['source_quote'], source.splitlines()[1])
+        for wrong_pair in ([2, 1], [True, 2], [2], [2, 2, 2]):
+            with self.subTest(actual=wrong_pair), self.assertRaises(ValueError):
+                review(v2, actual=wrong_pair, driver_line='D1')
+        for ref in ('L1', 'D7', rejected_quote):
+            with self.assertRaises(ValueError):
+                review(v2, driver_line=ref)
+        v2_prompt = interrogate_examples.review_prompt(cases, requirement, sources, protocol=v2)
+        self.assertIn('"D2":', v2_prompt)
+        self.assertIn('one observed JSON scalar', v2_prompt)
+        self.assertNotIn('drivers[id].lines', interrogate_examples.review_prompt(cases, requirement, sources))
+
+    def test_repeatable_optional_mismatch_alias_can_only_represent_a_grounded_block(self):
+        v2, v3 = interrogate_examples.DRIVER_PASSAGES, interrogate_examples.GROUNDED_VERDICTS
+        driver = 'const cups = JSON.parse(argv);\nconst trays = operate(cups);'
+        sources = {'six-cups': {'text': driver}}
+        cases = {'six-cups': {'observation': 'needs-review', 'expected': 1, 'actual': 2}}
+        ids = {'empty-order', 'six-cups'}
+        check = {'verdict': 'clear', 'reason': 'Two concordant executions.', 'observations': ['a', 'b']}
+        original = {'verdict': 'blocked', 'summary': 'One first extra tray.',
+                    'checks': [{**check, 'id': 'empty-order'}, {**check, 'id': 'six-cups', 'verdict': 'mismatch'}],
+                    'example_assessments': [{'id': 'six-cups', 'disposition': 'contradicts-requirement',
+                        'issue_line': 'I1', 'expected': 1, 'actual': 2, 'driver_line': 'D2',
+                        'observations': ['a', 'b'], 'reason': 'Six cups fill precisely one tray, but this returns two.'}]}
+        def assess(answer, protocol=v3, challenge=cases):
+            standard, assessed = interrogate_examples.assess(answer, challenge, sources, 'Full trays add no empty tray.',
+                                                             protocol=protocol)
+            return interrogate._review_verdict(standard, ids), assessed
+
+        verdict, assessed = assess(original)
+        self.assertEqual(verdict, 'blocked')
+        self.assertEqual(assessed['six-cups']['reported_check_verdict'], 'mismatch')
+        self.assertEqual(original['checks'][1]['verdict'], 'mismatch')
+        with self.assertRaises(ValueError):
+            assess(original, v2)
+        options = [
+            {**original, 'verdict': 'clear'},
+            {**original, 'checks': [{**original['checks'][0], 'verdict': 'mismatch'}, original['checks'][1]]},
+            {**original, 'checks': [original['checks'][0], {**original['checks'][1], 'unexpected': True}]},
+        ]
+        for override in ({'disposition': 'satisfies-requirement'}, {'disposition': 'unsupported'},
+                         {'actual': 3}, {'issue_line': 'I9'}, {'driver_line': 'D9'}):
+            options.append({**original, 'example_assessments': [{**original['example_assessments'][0], **override}]})
+        for answer in options:
+            with self.subTest(answer=answer), self.assertRaises(ValueError):
+                assess(answer)
+        with self.assertRaises(ValueError):
+            assess(original, challenge={'six-cups': {**cases['six-cups'], 'observation': 'inconclusive'}})
+        opposite = {'six-cups': {**assessed['six-cups'], 'disposition': 'unsupported'}}
+        recorded = interrogate_examples.dispositions(
+            {'six-cups': {**cases['six-cups'], 'proposed_by': {'first': []}}}, ['glm', 'openai'],
+            {'glm': assessed, 'openai': opposite})
+        self.assertEqual(recorded['six-cups']['status'], 'disputed')
 
     def test_missing_or_ambiguous_driver_output_is_inconclusive(self):
         for output in ('', 'IBOARD_RESULT   ', 'IBOARD_RESULT {"value":1}', 'IBOARD_RESULT 1\nIBOARD_RESULT 0'):
