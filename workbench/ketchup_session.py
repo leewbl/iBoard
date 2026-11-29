@@ -17,7 +17,8 @@ def add_arguments(parser):
     parser.add_argument('--invocation-line', type=int)
 
 
-def _select(repo, host, transcript, session_id):
+def select_session(repo, host, transcript, session_id):
+    """Return the named transcript and the identity its contents must confirm."""
     if transcript is not None:
         _require(session_id is None, 'select a transcript or a local session ID')
         return host or 'claude', _file(transcript), None
@@ -42,7 +43,7 @@ def _command(turn):
 def anchor(repo, *, transcript=None, host=None, session_id=None, invocation_line=None,
            command='ketchup', context_limit=None):
     repo = Path(repo).resolve(strict=True)
-    source_host, path, expected = _select(repo, host, transcript, session_id)
+    source_host, path, expected = select_session(repo, host, transcript, session_id)
     session, turns, snapshot = recall_sessions.session_snapshot(path, repo, host=source_host)
     _require(session is not None and (expected is None or session == expected), 'session or workspace identity differs')
     names = {f'/{command}', f'/agent-workbench:{command}', f'/pstack:{command}'}

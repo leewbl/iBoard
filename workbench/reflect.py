@@ -1,6 +1,7 @@
 """Turn one explicitly selected Claude Code session into reviewed local skill edits."""
 
 import argparse
+from collections import Counter
 import json
 import os
 from pathlib import Path
@@ -59,6 +60,18 @@ def _metadata(text):
     return ids[0], lines, end
 
 
+def _plugin_identity(source):
+    manifest = source.parent.parent / '.claude-plugin' / 'plugin.json'
+    if source.parent.name != 'skills' or not manifest.is_file():
+        return None
+    raw = _read(_no_links(manifest), 100_000)
+    value = json.loads(raw)
+    name = value.get('name') if isinstance(value, dict) else None
+    _require(isinstance(name, str) and re.fullmatch(r'[\w-]+', name),
+             'plugin manifest must declare a name for qualified skill calls')
+    return {'name': name, 'manifest': str(manifest), 'sha256': _digest(raw)}
+
+
 def _snapshot(path, destination_root):
     origin = _file(path)
     _require(origin.name == 'SKILL.md', 'choose an existing SKILL.md')
@@ -71,98 +84,179 @@ def _snapshot(path, destination_root):
     effective = (local_tree or source_tree)['SKILL.md'].decode()
     effective_name, _, _ = _metadata(effective)
     _require(name == effective_name, 'local copy has a different skill name')
-    return {'name':name, 'source':str(source), 'destination':str(destination),
+    return {'name':name, 'source':str(source), 'destination':str(destination), 'plugin':_plugin_identity(source),
             'source_files':_fingerprints(source,source_tree), 'destination_files':_fingerprints(destination,local_tree),
             'text':effective}
 
 
+MAX_SESSION_BYTES = 16_000_000
+MAX_EVIDENCE_BYTES = 64_000_000
+
+
 def _scrub(text):
-    text = re.sub(r'<system-reminder>.*?</system-reminder>', '', text, flags=re.DOTALL)
-    text = re.sub(r'-----BEGIN [A-Z ]*PRIVATE KEY-----.*', '[private key omitted]', text, flags=re.DOTALL)
-    text = re.sub(r'(?i)(api[_-]?key|token|password|secret)(\s*[:=]\s*)\S+', r'\1\2[omitted]', text)
+    text = re.sub(r'<system-reminder>.*?(?:</system-reminder>|\Z)', '', text, flags=re.DOTALL)
+    text = re.sub(r'-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)',
+                  '[private key omitted]', text, flags=re.DOTALL)
+    text = re.sub(r"""(?ix)(authorization["']?\s*[:=]\s*["']?(?:bearer|basic)\s+)[a-z0-9_./+=~-]+""",
+                  r'\1[omitted]', text)
+    text = re.sub(r"""(?ix)(api[_-]?key|token|password|secret)(["']?\s*[:=]\s*)("[^"\n]*"|'[^'\n]*'|[^\s,;}]+)""",
+                  r'\1\2[omitted]', text)
+    text = re.sub(r"""(?i)(--(?:api[_-]?key|token|password|secret)\s+)("[^"\n]*"|'[^'\n]*'|\S+)""",
+                  r'\1[omitted]', text)
+    text = re.sub(r'\b(?:gh[pousr]_[a-zA-Z0-9]{20,}|github_pat_[a-zA-Z0-9_]{24,}|sk-[a-zA-Z0-9_-]{20,})',
+                  '[omitted]', text)
+    text = re.sub(r'(?i)data:[\w.+/-]+;base64,[A-Za-z0-9+/=]+', '[embedded data omitted]', text)
     return text.strip()
 
 
-def _skill_name(value):
-    return value.rsplit(':', 1)[-1] if isinstance(value, str) else ''
+def _skill_name(value, skills):
+    if not isinstance(value, str):
+        return None
+    namespace, separator, name = value.rpartition(':')
+    if name not in skills:
+        return None
+    plugin = skills[name].get('plugin')
+    if separator and (not plugin or plugin['name'] != namespace):
+        return None
+    return name
 
 
-def _events(path, repo, skills):
+def _events(path, repo, skills, *, expected_session=None):
+    from workbench.recall_sessions import COMMAND_ENVELOPE, SLASH_COMMAND
     records, session, calls, seen = {}, None, {}, set()
-    choices, omitted = set(), 0
+    choices, excluded, sensitive_calls = set(), Counter(), set()
     known_paths = {Path(row[key])/'SKILL.md':name for name,row in skills.items()
                    for key in ('source','destination')}
-    raw = _read(path, 5_000_000)
+    # Capture operation and target; unrestricted tool dictionaries can contain env or binary payloads.
+    tool_fields = {'Read': ('file_path',), 'Edit': ('file_path',), 'Write': ('file_path',),
+                   'Glob': ('pattern', 'path'), 'Grep': ('pattern', 'path'),
+                   'Skill': ('skill',), 'Bash': ('command',)}
+    open_private_keys = set()
+
+    def redact(text, stream):
+        # Claude can deliver multiple text blocks for a single tool response.
+        # A key whose footer occurs in a later block must stay redacted in between.
+        if stream in open_private_keys:
+            end = re.search(r'-----END [A-Z ]*PRIVATE KEY-----', text)
+            excluded['redacted_text_blocks'] += 1
+            if end is None:
+                return '[private key omitted]'
+            open_private_keys.remove(stream)
+            text = text[end.end():]
+        if 'PRIVATE KEY-----' in text:
+            for header in re.finditer(r'-----(BEGIN|END) [A-Z ]*PRIVATE KEY-----', text):
+                if header[1] == 'BEGIN':
+                    open_private_keys.add(stream)
+                else:
+                    open_private_keys.discard(stream)
+        clean = _scrub(text)
+        if clean != text.strip():
+            excluded['redacted_text_blocks'] += 1
+        return clean
+
+    raw = _read(path, MAX_SESSION_BYTES)
     for line, payload in enumerate(raw.splitlines(), 1):
         if not payload.strip():
             continue
         row = json.loads(payload)
         _require(isinstance(row, dict), 'transcript rows must be JSON objects')
         if row.get('type') not in ('user','assistant') or row.get('isSidechain') or row.get('isMeta'):
+            excluded['host_or_sidechain_rows'] += 1
             continue
         _require(isinstance(row.get('cwd'), str) and Path(row['cwd']).is_absolute() and
                  Path(row['cwd']).resolve() == repo, f'session line {line} belongs to a different workspace')
         ident = row.get('sessionId')
         _require(isinstance(ident, str) and re.fullmatch(r'[A-Za-z0-9_-]{1,80}', ident)
                  and session in (None, ident), 'transcript mixes session IDs or lacks its ID')
+        _require(expected_session is None or ident == expected_session, 'transcript does not match selected session ID')
         session = ident
         uid = row.get('uuid', line)
         if uid in seen:
+            excluded['duplicate_rows'] += 1
             continue
         seen.add(uid)
         message = row.get('message', {})
         if not isinstance(message,dict) or message.get('role') != row['type']:
+            excluded['malformed_messages'] += 1
             continue
         content = message.get('content', '')
         if isinstance(content, str):
             content = [{'type':'text','text':content}]
         if not isinstance(content, list):
+            excluded['nontext_blocks'] += 1
             continue
+        user_command = row['type'] == 'user' and not any(
+            isinstance(block, dict) and block.get('type') in ('tool_use','tool_result') for block in content)
         for index,block in enumerate(content,1):
             if not isinstance(block, dict):
+                excluded['nontext_blocks'] += 1
                 continue
             event = None
             if block.get('type') == 'text' and isinstance(block.get('text'), str):
-                text = _scrub(block['text'])
-                if text and not text.startswith(('<local-command-', '<command-', '<bash-', '<task-notification')):
+                text = redact(block['text'], ('turn', line))
+                command = None
+                if user_command and index == 1:
+                    command = COMMAND_ENVELOPE.match(text) or SLASH_COMMAND.match(text)
+                    if command and (selected := _skill_name(command[1][1:], skills)):
+                        choices.add(selected)
+                if text and (command or not text.startswith(('<local-command-', '<command-', '<bash-', '<task-notification'))):
                     event = {'role':row['type'],'text':text}
-                    if row['type'] == 'user':
-                        choices.update(re.findall(r'(?m)^\s*/(?:[a-z0-9-]+:)?([a-z][a-z0-9-]*)\b',text))
-            elif block.get('type') == 'tool_use' and isinstance(block.get('name'), str):
+            elif row['type'] == 'assistant' and block.get('type') == 'tool_use' and isinstance(block.get('name'), str):
                 tool = block['name']
                 args = block.get('input')
                 args = args if isinstance(args, dict) else {}
                 event = {'role':'tool','tool':tool}
-                if tool == 'Skill' and (skill := _skill_name(args.get('skill'))) in skills:
+                if tool == 'Skill' and (skill := _skill_name(args.get('skill'), skills)):
                     event['skill'] = skill
                 elif tool == 'Read' and isinstance(args.get('file_path'), str):
                     file = (repo/args['file_path']).resolve()
                     if file in known_paths:
                         event['skill'] = known_paths[file]
-                elif tool == 'Bash' and isinstance(args.get('command'), str):
-                    event['text'] = _scrub(args['command'])
+                fields = tool_fields.get(tool, ())
+                values = [f'{key}: {args[key]}' for key in fields if isinstance(args.get(key), str)]
+                if values:
+                    text = args['command'] if tool == 'Bash' else '\n'.join(values)
+                    event['text'] = _scrub(text)
+                if args.keys() - set(fields):
+                    excluded['unselected_tool_inputs'] += 1
                 if isinstance(block.get('id'), str):
                     calls[block['id']] = event
-            elif block.get('type') == 'tool_result':
-                called = calls.get(block.get('tool_use_id'), {})
+                    file_name = Path(str(args.get('file_path', ''))).name.lower()
+                    if (file_name.startswith('.env') or file_name.endswith(('.pem', '.p12', '.key'))
+                            or file_name in ('.npmrc', '.netrc', '.pypirc', 'credentials', 'credentials.json',
+                                             '.credentials.json', '.git-credentials', 'id_rsa', 'id_ed25519')):
+                        sensitive_calls.add(block['id'])
+            elif row['type'] == 'user' and block.get('type') == 'tool_result':
+                call_id = block.get('tool_use_id')
+                called = calls.get(call_id, {})
                 event = {'role':'tool-result','tool':called.get('tool'),
                          'failed':block.get('is_error') is True}
-                if called.get('skill') and not event['failed']:
+                if called.get('skill') and block.get('is_error', False) is False:
                     choices.add(called['skill'])
                 content = block.get('content')
-                if isinstance(content, str):
-                    event['text'] = _scrub(content)
-            if event:
-                if len(event.get('text','')) > 1600:
-                    omitted += 1
-                    event['text'] = event['text'][:1000]+' [excerpt shortened]'
+                if call_id in sensitive_calls:
+                    excluded['sensitive_tool_results'] += 1
+                elif isinstance(content, str):
+                    event['text'] = redact(content, ('result', call_id if isinstance(call_id, str) else line))
+                elif isinstance(content, list):
+                    pieces = [item['text'] for item in content if isinstance(item,dict)
+                              and item.get('type') == 'text' and isinstance(item.get('text'),str)]
+                    if len(pieces) < len(content):
+                        excluded['nontext_blocks'] += len(content) - len(pieces)
+                    if pieces:
+                        event['text'] = redact('\n'.join(pieces), ('result', call_id if isinstance(call_id, str) else line))
+                elif content is not None:
+                    excluded['nontext_blocks'] += 1
+            if event is not None:
                 records[f'E{line}.{index}'] = {'line':line, **event}
+            else:
+                excluded['private_host_or_nontext_blocks'] += 1
     _require(session is not None and records, 'choose a session with reviewable messages')
-    _require(len(_encode(records).encode()) <= 57_000, 'select a smaller session export')
-    return records, sorted(choices), omitted, _digest(raw)
+    coverage = {'session_id': session, 'source_bytes': len(raw), 'excluded': dict(excluded)}
+    return records, sorted(choices), coverage, _digest(raw)
 
 
-def collect(repo, session, skills, out, *, user_scope=False):
+def collect(repo, session, skills, out, *, user_scope=False, expected_session=None):
     repo = Path(repo).expanduser().resolve(strict=True)
     _require(Path(cli.git(repo,'rev-parse','--show-toplevel')).resolve()==repo, 'use the workspace root')
     transcript = _file(session)
@@ -173,10 +267,12 @@ def collect(repo, session, skills, out, *, user_scope=False):
         row=_snapshot(skill,dest)
         _require(row['name'] not in entries,'select each skill once')
         entries[row['name']]=row
-    events, used, shortened, digest = _events(transcript,repo,entries)
+    events, used, coverage, digest = _events(transcript,repo,entries,expected_session=expected_session)
     packet={'schema':cli.SCHEMA,'kind':'reflection-evidence','source':SOURCE,'workspace':str(repo),
             'transcript':{'path':str(transcript),'sha256':digest},'user_scope':user_scope,
-            'events':events,'shortened':shortened,'used':used,'skills':entries}
+            'events':events,'shortened':0,'used':used,'skills':entries,'coverage':coverage}
+    size = len(json.dumps(packet, indent=2, ensure_ascii=False).encode('utf-8')) + 1
+    _require(size <= MAX_EVIDENCE_BYTES, 'reflection evidence exceeds the snapshot byte limit')
     out=_no_links(out)
     _require(not _in_plugin_cache(out), 'write evidence outside plugin caches')
     return {**_keep(out,packet),'destinations':{key:row['destination'] for key,row in entries.items()},
@@ -185,8 +281,12 @@ def collect(repo, session, skills, out, *, user_scope=False):
 
 def _load(path, digest, kind):
     _require(isinstance(digest,str) and SHA.fullmatch(digest), 'supply the reviewed SHA-256')
-    value=json.loads(_read(path,260_000,digest))
+    limit = MAX_EVIDENCE_BYTES if kind == 'reflection-evidence' else 260_000
+    value=json.loads(_read(path,limit,digest))
     _require((value['schema'],value['kind'],value['source'])==(cli.SCHEMA,kind,SOURCE), 'choose a reflection record')
+    if kind == 'reflection-evidence':
+        _require(type(value.get('shortened')) is int and value['shortened'] == 0,
+                 'legacy transcript evidence had shortened text; recollect the original session')
     return value
 
 
@@ -217,6 +317,7 @@ def _replacement(item, packet):
 
 
 def propose(evidence, sha256, out, *, model, timeout=180, reviewer=codex_review.review):
+    from workbench import reflect_review
     packet=_load(evidence,sha256,'reflection-evidence')
     original={name:{'used':name in packet['used'],
                     'lines':{i:line for i,line in enumerate(row['text'].splitlines(),1)}}
@@ -230,11 +331,9 @@ def propose(evidence, sha256, out, *, model, timeout=180, reviewer=codex_review.
             'Return JSON {"accepted":[{"skill":"name","kind":"guidance|trigger","problem":"one sentence",'
             '"line":12,"replacement":"new text","evidence":["E1.1"]}],'
             '"rejected":[{"reason":"why no edit","evidence":["E1.1"]}],'
-            '"backlog":[{"problem":"what was missed","check":"how to detect it","evidence":["E1.1"]}]}\n'
-            +_encode({'events':packet['events'],'skills':original,'shortened_excerpts':packet['shortened']}))
-    _require(type(timeout) is int and 1<=timeout<=300 and len(prompt.encode())<=88_000,
-             'use a bounded session, skill set and time limit')
-    answer=reviewer(prompt,model,timeout)
+            '"backlog":[{"problem":"what was missed","check":"how to detect it","evidence":["E1.1"]}]}\n')
+    answer, prompt_sha, review, citations = reflect_review.review(packet['events'], original, prompt,
+                                                                 model, timeout, reviewer)
     _require(isinstance(answer,dict) and set(answer)=={'accepted','rejected','backlog'},'expected three reflection outcomes')
     for label,rows in answer.items():
         _require(isinstance(rows,list) and len(rows)<=10,'keep at most ten findings per outcome')
@@ -244,6 +343,7 @@ def propose(evidence, sha256, out, *, model, timeout=180, reviewer=codex_review.
                  'rejected':{'reason'},'backlog':{'problem','check'}}[label]
             _require(isinstance(item,dict) and set(item)==expected,'invalid finding fields')
             _evidence(item,packet)
+            _require(set(item['evidence']) <= citations, 'finding cites an event without a reviewed observation')
             for key in expected & {'problem','check','reason'}:
                 value=item[key]
                 _require(isinstance(value,str) and value.isprintable() and 0<len(value)<=400,'use a short finding')
@@ -255,9 +355,11 @@ def propose(evidence, sha256, out, *, model, timeout=180, reviewer=codex_review.
                 locations.add(loc)
                 item.update(id=f'R{index}',destination=packet['skills'][item['skill']]['destination'])
     record={'schema':cli.SCHEMA,'kind':'reflection-proposal','source':SOURCE,'model':model,
-            'input':{'path':str(_file(evidence)),'sha256':sha256},'prompt_sha256':_digest(prompt.encode()),**answer}
+            'input':{'path':str(_file(evidence)),'sha256':sha256},'prompt_sha256':prompt_sha, 'review':review, **answer}
     out=_no_links(out)
     _require(not _in_plugin_cache(out), 'write proposals outside plugin caches')
+    _require(len(json.dumps(record, indent=2, ensure_ascii=False).encode()) + 1 <= 260_000,
+             'complete reflection proposal exceeds the evidence file size limit')
     return {**_keep(out,record),'accepted':len(answer['accepted']),'backlog':len(answer['backlog'])}
 
 
@@ -265,6 +367,8 @@ def _destination(row):
     source=_no_links(row['source'])
     target=_no_links(row['destination'])
     _require(not _in_plugin_cache(target), 'plugin caches cannot be destinations')
+    if 'plugin' in row:
+        _require(row['plugin'] == _plugin_identity(source), 'plugin identity changed; collect again')
     saved, live=_tree(source),_tree(target)
     _require(_fingerprints(source,saved)==row['source_files'] and _fingerprints(target,live)==row['destination_files'],
              'source or local skill changed; collect again')
@@ -337,8 +441,11 @@ def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest='action',required=True)
     capture=sub.add_parser('collect')
-    for key in ('repo','session','out'):
+    for key in ('repo','out'):
         capture.add_argument('--'+key,required=True)
+    source = capture.add_mutually_exclusive_group()
+    source.add_argument('--session', help='an explicitly selected Claude Code JSONL transcript')
+    source.add_argument('--session-id', help='exact local Claude Code session; defaults to CLAUDE_CODE_SESSION_ID')
     capture.add_argument('--skill',dest='skills',action='append',required=True)
     capture.add_argument('--user-scope',action='store_true')
     plan=sub.add_parser('propose')
@@ -352,6 +459,11 @@ def main(argv=None):
     args=vars(parser.parse_args(argv))
     action=args.pop('action')
     try:
+        if action == 'collect':
+            from workbench.ketchup_session import select_session
+
+            _, args['session'], args['expected_session'] = select_session(
+                Path(args['repo']).expanduser().resolve(strict=True), 'claude', args['session'], args.pop('session_id'))
         result={'collect':collect,'propose':propose,'apply':apply}[action](**args)
     except ERRORS as error:
         parser.error(str(error))

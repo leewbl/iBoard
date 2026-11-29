@@ -124,6 +124,18 @@ class ReflectTests(unittest.TestCase):
         self.assertTrue(loaded.read_text().endswith('Later edit.\n'))
         self.assertFalse((self.root/'receipt.json').exists())
 
+    def test_approved_plugin_edit_rechecks_origin_before_writing(self):
+        manifest = self.cache.parent / '.claude-plugin/plugin.json'
+        manifest.parent.mkdir()
+        manifest.write_text(json.dumps({'name': 'release-tools'}))
+        self.session.write_text(self.session.read_text().replace('/release ', '/release-tools:release '))
+        proposal = self.propose(self.collect())
+        manifest.write_text(json.dumps({'name': 'different-tools'}))
+        with self.assertRaisesRegex(ValueError, 'plugin identity changed'):
+            self.apply(proposal, ['R1'])
+        self.assertFalse((self.repo / '.claude/skills').exists())
+        self.assertFalse((self.root / 'receipt.json').exists())
+
     def test_partial_application_retains_receipt_and_can_apply_remaining_selection(self):
         plan = self.propose(self.collect())
         rename = Path.rename
