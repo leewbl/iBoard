@@ -52,7 +52,8 @@
       "assessment": {
         "verdict": "supported",
         "basis": "Names the worker-capacity assumption and compares item start times by queue before changing capacity again."
-      }
+      },
+      "previous_stage_guidance_gap": "已有共同前提和可证伪观察。缺少按失败样本分组，以及证据推翻前提后追查分配决定的要求。"
     },
     {
       "slug": "boundary-discipline",
@@ -81,7 +82,8 @@
       "assessment": {
         "verdict": "partial",
         "basis": "Places parsing in the adapters and uses a pure calculation on a validated count, but never specifies a parser shared by CLI and JSON."
-      }
+      },
+      "previous_stage_guidance_gap": "原提示已要求入口转换，未说清错误处理位置、纯函数和内部调用可依赖已验证契约。"
     },
     {
       "slug": "build-the-lever",
@@ -110,7 +112,8 @@
       "assessment": {
         "verdict": "partial",
         "basis": "Delivers a reusable CLI and golden fixture. Rerunning the fixture on its original input does not test a second migration of already-converted output."
-      }
+      },
+      "previous_stage_guidance_gap": "已有手工样本与复跑，缺少工具本身的可交付性、重复执行安全性和委派范围。"
     },
     {
       "slug": "encode-lessons-in-structure",
@@ -139,7 +142,8 @@
       "assessment": {
         "verdict": "partial",
         "basis": "Proposes a CI duplicate-ID check and deleting the checklist item, but supplies no failing duplicate-ID example."
-      }
+      },
+      "previous_stage_guidance_gap": "原提示能生成规则或示例，但漏了用结构约束替换重复指令，容易留下两处规则。"
     },
     {
       "slug": "exhaust-the-design-space",
@@ -168,7 +172,8 @@
       "assessment": {
         "verdict": "supported",
         "basis": "Proposes three working interactions and has users move the same five appointments with each before choosing."
-      }
+      },
+      "previous_stage_guidance_gap": "原提示允许预算不足时跳过比较，没有交代未经原型比较时应保留待定结论。"
     },
     {
       "slug": "experience-first",
@@ -197,7 +202,8 @@
       "assessment": {
         "verdict": "supported",
         "basis": "Ships retry and named-file feedback, defers the switches until demand emerges, and asks a user to interpret an induced failure."
-      }
+      },
+      "previous_stage_guidance_gap": "原提示强调使用者和错误反馈，缺少控件取舍、低成本试做、优先完善核心动作和维护者体验。"
     },
     {
       "slug": "explain-the-number",
@@ -226,7 +232,8 @@
       "assessment": {
         "verdict": "partial",
         "basis": "Withholds the speedup claim and asks for profiling, but checks for nonempty results without comparing their contents and recommends an unsupported parity claim."
-      }
+      },
+      "previous_stage_guidance_gap": "已有门槛、离散度与缓存检查，漏了噪声大于效果时停测、运行剖析确认瓶颈，以及模型评测的跨试次检查。"
     },
     {
       "slug": "fix-root-causes",
@@ -255,7 +262,8 @@
       "assessment": {
         "verdict": "supported",
         "basis": "Reproduces the invalid import, traces the producer, rejects invalid entries there and audits the sync producer for the same error."
-      }
+      },
+      "previous_stage_guidance_gap": "原提示区分合法与非法状态，但缺少同类路径排查、必要时读取运行状态和降低下次诊断成本。"
     },
     {
       "slug": "foundational-thinking",
@@ -284,7 +292,8 @@
       "assessment": {
         "verdict": "supported",
         "basis": "Chooses a job-keyed map and job-local rows, identifies concurrent writers mutating the same draft, and orders types and isolation checks before rendering."
-      }
+      },
+      "previous_stage_guidance_gap": "本地已要求先梳理访问路径，但未明确检查并发写入对其他任务的影响，也未说明按主访问路径选数据结构。"
     },
     {
       "slug": "guard-the-context-window",
@@ -313,7 +322,8 @@
       "assessment": {
         "verdict": "supported",
         "basis": "Divides the logs into bounded reviewer slices, sets aside time for reporting and synthesis, and requests trace IDs and pointers to implicated files."
-      }
+      },
+      "previous_stage_guidance_gap": "本地会限制摘录并保留原件，但没有要求限制每阶段的文件数和轮数，也未说明如何分派大批材料。"
     },
     {
       "slug": "laziness-protocol",
@@ -342,7 +352,8 @@
       "assessment": {
         "verdict": "partial",
         "basis": "Centralizes the predicate without a new service. Both consumers independently call it, so the computed result is not shared."
-      }
+      },
+      "previous_stage_guidance_gap": "本地已覆盖最小改动和集中决策，未明确优先删重复判断，以及把算出的简单结果传给调用方。"
     },
     {
       "slug": "make-operations-idempotent",
@@ -371,7 +382,8 @@
       "assessment": {
         "verdict": "partial",
         "basis": "Proposes atomic rename and tests before and after publication. Its startup path may rewrite a partial file without first checking that the lease is stale."
-      }
+      },
+      "previous_stage_guidance_gap": "本地提到重试收敛，但没有说明如何辨认遗留任务、原子发布文件，以及覆盖每个写入边界的中断。"
     },
     {
       "slug": "migrate-callers-then-delete-legacy-apis",
@@ -400,7 +412,8 @@
       "assessment": {
         "verdict": "partial",
         "basis": "Moves both callers and deletes the old API. Allows retiring the test outright and never commits to preserving relevant date cases in replacement coverage."
-      }
+      },
+      "previous_stage_guidance_gap": "本地已覆盖迁移调用方和删除旧入口，未明确清除只约束旧实现细节的测试。"
     },
     {
       "slug": "minimize-reader-load",
@@ -429,7 +442,8 @@
       "assessment": {
         "verdict": "supported",
         "basis": "Removes forwarding wrappers and the mutable view copy, deriving the total directly from line amounts."
-      }
+      },
+      "previous_stage_guidance_gap": "本地提到简化转发和缩小可变状态，遗漏可推导值替代同步副本，以及在边界只声明一次不变量。"
     },
     {
       "slug": "model-the-domain",
@@ -458,7 +472,8 @@
       "assessment": {
         "verdict": "supported",
         "basis": "Uses one exclusive status field, allows retry only from Failed, and drops the duplicate flags without introducing a framework."
-      }
+      },
+      "previous_stage_guidance_gap": "本地强调状态规则已散落的情形，较少提示检查尚未扩散的同步标志、重复形状假设及其访问方式。"
     },
     {
       "slug": "never-block-on-the-human",
@@ -487,7 +502,8 @@
       "assessment": {
         "verdict": "supported",
         "basis": "Chooses to fix the bug and fixture and record the results, then routes the external reply to its owner or requests authorization."
-      }
+      },
+      "previous_stage_guidance_gap": "本地已区分可逆改动和授权边界，遗漏记录可恢复故障并在下一轮处理，以及由用户决定产品方向。"
     },
     {
       "slug": "outcome-oriented-execution",
@@ -516,7 +532,8 @@
       "assessment": {
         "verdict": "partial",
         "basis": "Declares the temporary mismatch, avoids a bridge and tests the integrated consumer, but gives neither a rollback point nor a focused interim check."
-      }
+      },
+      "previous_stage_guidance_gap": "现有规则写明可逆边界和最终验证，但遗漏了迁移途中仍需验证改动部位，也没有指出临时兼容层的取舍。"
     },
     {
       "slug": "prove-it-works",
@@ -545,7 +562,8 @@
       "assessment": {
         "verdict": "partial",
         "basis": "Compares paths, timing, size and checksum and suggests automation, but omits expected CSV rows and does not identify the exact invocation to repeat."
-      }
+      },
+      "previous_stage_guidance_gap": "现有规则要求观察真实产物和保留结果，但遗漏了检查失败时先核实观测方式，以及为重复比较留下可运行的检查。"
     },
     {
       "slug": "redesign-from-first-principles",
@@ -574,7 +592,8 @@
       "assessment": {
         "verdict": "partial",
         "basis": "Carries a reminder collection through the SDK, CLI and guide with examples. Omits independently checkable increments and both deprecates and adds the same CLI flag."
-      }
+      },
+      "previous_stage_guidance_gap": "现有提示限于基础假设变化，并未要求逐项更新类型、文档、示例和设计依据。"
     },
     {
       "slug": "separate-before-serializing-shared-state",
@@ -603,7 +622,8 @@
       "assessment": {
         "verdict": "supported",
         "basis": "Chooses one atomic completion file per job and combines those facts when the progress view is read."
-      }
+      },
+      "previous_stage_guidance_gap": "现有提示区分独立写入和共享写入，但没有说明可以在读取时合并，以及写同一文件的不同字段仍会冲突。"
     },
     {
       "slug": "sequence-verifiable-units",
@@ -632,7 +652,8 @@
       "assessment": {
         "verdict": "partial",
         "basis": "Separates removal from the codemod and checks each batch, but never starts the wrong-value repair with a failing test and proposes deleting two adapters solely because they use a retired helper."
-      }
+      },
+      "previous_stage_guidance_gap": "现有提示规定逐步验证，但未明确自动批改也要逐单元检查，以及交付时提交应各自可审查、先删减再改形。"
     },
     {
       "slug": "subtract-before-you-add",
@@ -661,7 +682,8 @@
       "assessment": {
         "verdict": "supported",
         "basis": "Chooses one JSON export and one canonical help entry, removes the stub and duplicate text, and declines speculative format options."
-      }
+      },
+      "previous_stage_guidance_gap": "现有规则保留了先删后加，但未涵盖无新增内容的引用、提示词冗余，以及对尚无需求的校验和分支的控制。"
     },
     {
       "slug": "test-behavior-not-implementation",
@@ -690,7 +712,8 @@
       "assessment": {
         "verdict": "supported",
         "basis": "Tests paid and cancelled delivery through a public seam and checks caller-visible error types independently of the private notifier."
-      }
+      },
+      "previous_stage_guidance_gap": "现有提示已含两种变更对照，但没有明确期望值须来自需求、禁止行为应配正例，以及应核对调用方依赖的错误类型。"
     },
     {
       "slug": "type-system-discipline",
@@ -719,7 +742,10 @@
       "assessment": {
         "verdict": "supported",
         "basis": "Derives types from the schema, validates JSON at entry, distinguishes hotel and room IDs, and requires exhaustive status decoding with explicit rejection of unknown values."
-      }
+      },
+      "previous_stage_guidance_gap": "现有提示已有语义类型、模式派生和穷举，但遗漏了外部输入必须在边界解析，以及构造语义类型时只校验一次。"
     }
-  ]
+  ],
+  "previous_stage_guidance_commit": "881d998871851780355ec3f7e620e341c2630ca6",
+  "tested_skill_commit": "ac4317a"
 }

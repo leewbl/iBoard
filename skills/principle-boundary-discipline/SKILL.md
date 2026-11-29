@@ -4,4 +4,4 @@ description: Define the contract between a transport adapter and application log
 disable-model-invocation: true
 ---
 
-Parse external input into domain types and translate errors in a thin adapter. Keep business decisions in pure functions with domain inputs and outputs. Once input is validated, internal callers can rely on that contract.
+Translate external values and errors in thin adapters. When several entry points accept the same domain value, share its validation and construction. Give the core typed inputs and outputs; it should work without a transport or a second round of validation.

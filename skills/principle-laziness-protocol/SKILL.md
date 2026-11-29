@@ -4,4 +4,4 @@ description: Remove duplicate decisions while keeping the change small.
 disable-model-invocation: true
 ---
 
-Make the smallest change that meets the requirement. Prefer removing duplicate logic to adding a layer. Compute a shared decision once at its owner and pass the simple result to consumers.
+Find the owner of a repeated decision. Compute the answer there once for the same input and pass that value to the consumers. A helper called independently by every consumer still repeats the computation. Remove redundant logic before introducing another layer.

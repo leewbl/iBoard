@@ -1,0 +1,194 @@
+{
+  "scope": "Native investigation engine, real local git history only. Claude Code discovered both slash commands. No end-to-end slash invocation or remote PR discussion in this run.",
+  "inspection": {
+    "how": "Citations resolve to the reviewed source. One formulation confuses freezing the request with loading an already frozen plan at line 214.",
+    "why": "The cited message identifies the reviewed revision and independent evidence. Stale-state avoidance is an inference. Alternatives remain unknown."
+  },
+  "runs": {
+    "how": {
+      "commit": "de99983ad276009b85b1314c8fe5b34bb2a1919f",
+      "question": "Which component owns starting the review repair at the selected PR head, and how does it check the starting revision before handing the task off?",
+      "stages": {
+        "how": {
+          "findings": [
+            {
+              "text": "The workbench component owns starting the review repair: review_repair.py's launch() orchestrates it and delegates the actual start to start.start(...), passing the selected PR checkout, task/workspaces roots, limits, and a kind of 'bug' with require_regression=True.",
+              "basis": "observed",
+              "citations": [
+                {
+                  "id": "S1",
+                  "line": 249
+                },
+                {
+                  "id": "S1",
+                  "line": 212
+                }
+              ]
+            },
+            {
+              "text": "Before any handoff, launch() verifies the checkout contains both exact PR commits: for each revision in (frozen['base'], frozen['head']) it calls cli.sha(checkout, revision) and requires the returned value to equal the revision, else raises ValueError('checkout must contain both exact PR commits').",
+              "basis": "observed",
+              "citations": [
+                {
+                  "id": "S1",
+                  "line": 219
+                },
+                {
+                  "id": "S1",
+                  "line": 220
+                },
+                {
+                  "id": "S1",
+                  "line": 221
+                }
+              ]
+            },
+            {
+              "text": "A second pre-run check occurs in the local_run handoff hook: it reads the prepared task.json and raises unless the task path, id, repo (workspace), base_commit equal frozen['head'], and cli.sha(workspace, 'HEAD') matches frozen['head'], guarding the starting revision right before the run.",
+              "basis": "observed",
+              "citations": [
+                {
+                  "id": "S1",
+                  "line": 232
+                },
+                {
+                  "id": "S1",
+                  "line": 233
+                },
+                {
+                  "id": "S1",
+                  "line": 234
+                }
+              ]
+            },
+            {
+              "text": "State: the plan is first frozen and integrity-checked via load_frozen(plan, expected_sha256); the repair is anchored at the PR head because prepare() forces base_commit=frozen['head'], and after origin-receipt writing and verify_origin, control passes to (run or autopilot.run) with local_handoff=True.",
+              "basis": "observed",
+              "citations": [
+                {
+                  "id": "S1",
+                  "line": 214
+                },
+                {
+                  "id": "S1",
+                  "line": 228
+                },
+                {
+                  "id": "S1",
+                  "line": 244
+                }
+              ]
+            },
+            {
+              "text": "Observable outcome: launch() returns a dict with the task path, the origin receipt path, and the resulting state's phase and candidate_commit; failure of any revision check surfaces as a ValueError before the task starts.",
+              "basis": "observed",
+              "citations": [
+                {
+                  "id": "S1",
+                  "line": 254
+                },
+                {
+                  "id": "S1",
+                  "line": 255
+                }
+              ]
+            }
+          ],
+          "unknowns": [
+            "Implementation of start.start, workflow.prepare, autopilot.run, cli.sha and verify_origin is not supplied, so their internal behavior is inferred from call sites only.",
+            "The structure and provenance of frozen['head']/'base' (e.g., how the PR head was selected) is not shown in the supplied range."
+          ]
+        }
+      },
+      "model_runs": {
+        "how": {
+          "elapsed_seconds": 9.42,
+          "exit_code": 0,
+          "timed_out": false,
+          "prompt_sha256": "ed3776df069b543a061c23e45f6d80b583c41c863994b060672428164ebe9166"
+        }
+      },
+      "sources": {
+        "how": "skills/how/SKILL.md"
+      },
+      "original_sha256": "f948e2dcef563a4f4bd1d14b41a700f7394b8d684ee71ec6e8e0f8fb4793b430",
+      "citation_index": {
+        "S1": {
+          "kind": "source",
+          "commit": "de99983ad276009b85b1314c8fe5b34bb2a1919f",
+          "path": "workbench/review_repair.py",
+          "start": 212,
+          "end": 255
+        }
+      }
+    },
+    "why": {
+      "commit": "de99983ad276009b85b1314c8fe5b34bb2a1919f",
+      "question": "What reason did the commit record for starting the review repair from the selected PR head, and what does the local history leave unexplained?",
+      "stages": {
+        "why": {
+          "findings": [
+            {
+              "text": "The commit record gives the reason as ensuring independent regression evidence: it freezes the selected discussion and its original acceptance criterion, then starts from the reviewed commit so that independent red and green runs can be validated, and only then checks the published candidate and exact reply before resolving the review thread.",
+              "basis": "observed",
+              "citations": [
+                {
+                  "id": "H1"
+                }
+              ]
+            },
+            {
+              "text": "The commit frames starting from the reviewed head as part of avoiding reliance on prior or possibly stale state ('validate independent red and green runs'), consistent with its test coverage of 'stale heads' and 'replaced replies'. This linkage to staleness is my inference from the Tested line, not an explicit rationale.",
+              "basis": "inferred",
+              "citations": [
+                {
+                  "id": "H1"
+                }
+              ]
+            },
+            {
+              "text": "The commit notes an explicit boundary: existing PR branches are updated separately under their existing authorization, i.e., the repair flow deliberately does not push or update PR branches itself.",
+              "basis": "observed",
+              "citations": [
+                {
+                  "id": "H1"
+                }
+              ]
+            }
+          ],
+          "unknowns": [
+            "The commit does not explain why this particular PR head was selected over other candidates (selection criteria are unstated).",
+            "No PR discussion is supplied, so any debate or alternatives considered around the choice of starting point are unrecorded here.",
+            "The commit's 'Not-tested: Live GitHub reply and resolution' gap means behavior against the real GitHub API is unverified in this history.",
+            "How the acceptance criterion was originally derived and whether it changed across reviews is not documented in the supplied evidence."
+          ]
+        }
+      },
+      "model_runs": {
+        "why": {
+          "elapsed_seconds": 7.695,
+          "exit_code": 0,
+          "timed_out": false,
+          "prompt_sha256": "55103af0896cb2ff3c1f0616c19fd0c03d05944a17bddf36ff20ce103a8c7591"
+        }
+      },
+      "sources": {
+        "why": "skills/why/SKILL.md"
+      },
+      "original_sha256": "7bec44ce0c41fb6f4e189f93bac5ed4be72684b582e5ef114295d82871d5eade",
+      "citation_index": {
+        "S1": {
+          "kind": "source",
+          "commit": "de99983ad276009b85b1314c8fe5b34bb2a1919f",
+          "path": "workbench/review_repair.py",
+          "start": 212,
+          "end": 255
+        },
+        "H1": {
+          "kind": "history",
+          "commit": "de99983ad276009b85b1314c8fe5b34bb2a1919f"
+        }
+      }
+    }
+  }
+}

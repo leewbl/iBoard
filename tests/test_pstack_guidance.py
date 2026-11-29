@@ -26,6 +26,7 @@ class PstackGuidanceTests(unittest.TestCase):
                 lookup = pstack_help._show(source, catalog)
                 name = source.split('/')[1]
                 self.assertEqual(lookup['plugin_command'], '/agent-workbench:' + name)
+                self.assertEqual(lookup['plugin_guide'], source)
                 path = pstack_help.ROOT / source
                 header, body = path.read_text().split('\n---\n', 1)
                 self.assertIn('name: ' + name, header.splitlines())

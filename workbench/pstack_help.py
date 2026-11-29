@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import NamedTuple
 
 from workbench.pstack_catalog import CATALOG
-from workbench.pstack_principles import PRINCIPLES
 from workbench.prompt_profiles import PSTACK_COMMIT, source_stages
 
 
@@ -78,7 +77,7 @@ SCENARIOS = {
         'Compiler identity, baseline and independent candidate observations, and source-reviewed type findings',
         'Use a local source image with the compiler API and project dependencies already installed.'),
     'how': Scenario(
-        'Explain how code works', 'skills/how/SKILL.md', 'skills/investigate/SKILL.md',
+        'Explain how code works', 'skills/how/SKILL.md', 'skills/how/SKILL.md',
         'investigate how', 'A source-backed explanation for an exact repository revision'),
     'blast-radius': Scenario(
         'Find and prove downstream behavior that a change could break', 'skills/blast-radius/SKILL.md',
@@ -86,9 +85,9 @@ SCENARIOS = {
         'Source-anchored impact facts, reproducible mismatches, paired runtime evidence and a publication gate',
         'Select exact downstream source and approved existing probes. Unsupported facts remain visibly unproven.'),
     'why': Scenario(
-        'Explain why a design was chosen', 'skills/why/SKILL.md', 'skills/investigate/SKILL.md',
+        'Explain why a design was chosen', 'skills/why/SKILL.md', 'skills/why/SKILL.md',
         'investigate why', 'Source and commit history that support the explanation',
-        'Pass a PR explicitly to include its discussion.'),
+        'Select a PR or request bounded discovery to include discussion from GitHub.'),
     'teach': Scenario(
         'Learn how a subsystem works and why', 'skills/teach/SKILL.md', 'skills/teach/SKILL.md',
         'investigate teach', 'A source and history explanation with an optional progressive offline lesson',
@@ -561,18 +560,21 @@ def _show(query, catalog):
     source = entry['source']
     routes = [_scenario(name, catalog) for name, scenario in SCENARIOS.items() if source == scenario.source]
     stages = [f'{phase}/{kind}' for phase, kind in source_stages(source)]
-    explicit = None
-    if source in PRINCIPLES and (ROOT / source).is_file() and (ROOT / '.claude-plugin/plugin.json').is_file():
-        explicit = '/agent-workbench:' + Path(source).parent.name
-    if explicit:
-        status = 'native-entry'
-    elif routes:
+    plugin = {}
+    if entry['role'] == 'skill':
+        name = entry['metadata']['name']
+        guide = Path('skills') / name / 'SKILL.md'
+        if (ROOT / guide).is_file() and (ROOT / '.claude-plugin/plugin.json').is_file():
+            plugin = {'plugin_command': '/agent-workbench:' + name, 'plugin_guide': str(guide)}
+    if routes:
         status = 'native-entry' if any(route['command'] for route in routes) else 'missing-local-files'
+    elif plugin:
+        status = 'native-entry'
     else:
         status = 'guidance-only' if stages else 'catalog-only'
     return {'source': source, 'pstack_source': _source_link(catalog, source), 'status': status,
             'native_routes': routes, 'guidance_stages': stages,
-            **({'plugin_command': explicit} if explicit else {})}
+            **plugin}
 
 
 def main(argv=None):

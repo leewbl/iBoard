@@ -66,6 +66,19 @@ class PstackHelpTests(unittest.TestCase):
                 self.assertIn('/blob/' + result['pstack_commit'] + '/pstack/', result['pstack_source'])
         self.assertEqual(self.lookup('show', 'autopilot-full')['native_routes'][0]['scenario'], 'autopilot-full')
 
+    def test_all_pinned_skill_names_resolve_to_their_local_plugin_guide(self):
+        catalog = pstack_help._load_catalog()
+        skills = [entry for entry in catalog['entries'] if entry['role'] == 'skill']
+        self.assertEqual(len(skills), 62)
+        for entry in skills:
+            name = entry['metadata']['name']
+            with self.subTest(name=name):
+                result = pstack_help._show('/agent-workbench:' + name, catalog)
+                self.assertEqual(result['plugin_command'], '/agent-workbench:' + name)
+                guide = pstack_help.ROOT / result['plugin_guide']
+                header = guide.read_text().split('\n---\n', 1)[0]
+                self.assertIn('name: ' + name, header.splitlines())
+
     def test_babysit_exposes_the_three_review_repair_stages(self):
         routes = self.lookup('show', 'babysit')['native_routes']
         commands = {row['command'] for row in routes}

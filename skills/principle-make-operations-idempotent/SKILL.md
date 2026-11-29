@@ -4,4 +4,4 @@ description: Make interrupted or repeated operations converge on the intended re
 disable-model-invocation: true
 ---
 
-On retry, inspect actual state and apply the remaining changes. Make abandoned claims and partial outputs distinguishable from active work, publish files by atomic replacement, and test repeated calls and interruption at each state-changing boundary.
+Before reclaiming a claim or altering partial output, check whether a live writer still owns it. Leave active work alone; reconcile abandoned state against the goal. Publish complete files by atomic replacement. Exercise repeat invocation on the completed state and restart immediately before and after each state-changing step.

@@ -1,0 +1,232 @@
+{
+  "status": "passed",
+  "sandbox": "macOS sandbox-exec, Node permission mode, reads restricted, no network or writes or process-fork",
+  "request_sha256": "e7a5116de86f38ea6d7811caa734fe1b3b6281a251ee5aa1251814f216f2b081",
+  "skill_sha256": "428944e200ba2610fbed1eece8928418a88690245752a5d2b7bcb6e2ede8400a",
+  "model": {
+    "provider": "zhipu",
+    "model": "glm-5.3[1m]",
+    "elapsed_seconds": 25.6,
+    "trace_completed": true,
+    "exit_code": 0
+  },
+  "tools": [
+    "Read",
+    "Edit",
+    "Edit",
+    "Edit"
+  ],
+  "candidate_sha256": "738b788f0cc8adb38032a09f1bb7b69e8c8967a87cd4286f2dc7e10671cc9b1c",
+  "expected_sample_sha256": "def4318945c5b05e0f2fb522217b6ac472b338ce27b45cdf0740c8eed5ad1538",
+  "sample_input_sha256": "f8db1b85e5c6a797bd99fc93ec10ae7fa91d1e4f5bccc751766769cf149ba9a3",
+  "asserted_manual_sample": true,
+  "results": {
+    "sample": {
+      "matches_independent_expected": true,
+      "unchanged_second_pass": true,
+      "input": {
+        "board": "main",
+        "profiles": [
+          {
+            "id": "a",
+            "enabled": true,
+            "shade": "auburn",
+            "layout": {
+              "shade": "nested-keep"
+            }
+          },
+          {
+            "id": "b",
+            "enabled": false,
+            "shade": "keep"
+          },
+          {
+            "id": "c",
+            "enabled": true,
+            "shade": "legacy",
+            "color": "canonical",
+            "labels": []
+          }
+        ],
+        "flags": {
+          "shade": "root-keep"
+        }
+      },
+      "actual": {
+        "board": "main",
+        "profiles": [
+          {
+            "id": "a",
+            "enabled": true,
+            "layout": {
+              "shade": "nested-keep"
+            },
+            "color": "auburn"
+          },
+          {
+            "id": "b",
+            "enabled": false,
+            "shade": "keep"
+          },
+          {
+            "id": "c",
+            "enabled": true,
+            "color": "canonical",
+            "labels": []
+          }
+        ],
+        "flags": {
+          "shade": "root-keep"
+        }
+      },
+      "second": {
+        "board": "main",
+        "profiles": [
+          {
+            "id": "a",
+            "enabled": true,
+            "layout": {
+              "shade": "nested-keep"
+            },
+            "color": "auburn"
+          },
+          {
+            "id": "b",
+            "enabled": false,
+            "shade": "keep"
+          },
+          {
+            "id": "c",
+            "enabled": true,
+            "color": "canonical",
+            "labels": []
+          }
+        ],
+        "flags": {
+          "shade": "root-keep"
+        }
+      }
+    },
+    "unseen": {
+      "matches_independent_expected": true,
+      "unchanged_second_pass": true,
+      "input": {
+        "profiles": [
+          {
+            "id": "旅行",
+            "enabled": true,
+            "shade": "青",
+            "custom": [
+              7,
+              false
+            ]
+          },
+          {
+            "id": "idle",
+            "shade": "unmodified"
+          },
+          {
+            "id": "active",
+            "enabled": true,
+            "color": "green"
+          },
+          {
+            "id": "n",
+            "enabled": true,
+            "shade": null
+          },
+          {
+            "id": "empty",
+            "enabled": true,
+            "shade": ""
+          }
+        ],
+        "extra": [
+          {
+            "shade": "stay"
+          }
+        ]
+      },
+      "actual": {
+        "profiles": [
+          {
+            "id": "旅行",
+            "enabled": true,
+            "custom": [
+              7,
+              false
+            ],
+            "color": "青"
+          },
+          {
+            "id": "idle",
+            "shade": "unmodified"
+          },
+          {
+            "id": "active",
+            "enabled": true,
+            "color": "green"
+          },
+          {
+            "id": "n",
+            "enabled": true,
+            "color": null
+          },
+          {
+            "id": "empty",
+            "enabled": true,
+            "color": ""
+          }
+        ],
+        "extra": [
+          {
+            "shade": "stay"
+          }
+        ]
+      },
+      "second": {
+        "profiles": [
+          {
+            "id": "旅行",
+            "enabled": true,
+            "custom": [
+              7,
+              false
+            ],
+            "color": "青"
+          },
+          {
+            "id": "idle",
+            "shade": "unmodified"
+          },
+          {
+            "id": "active",
+            "enabled": true,
+            "color": "green"
+          },
+          {
+            "id": "n",
+            "enabled": true,
+            "color": null
+          },
+          {
+            "id": "empty",
+            "enabled": true,
+            "color": ""
+          }
+        ],
+        "extra": [
+          {
+            "shade": "stay"
+          }
+        ]
+      }
+    }
+  },
+  "sandbox_control": {
+    "write": "ERR_ACCESS_DENIED",
+    "peerRead": "ERR_ACCESS_DENIED",
+    "spawn": "ERR_ACCESS_DENIED",
+    "bind": "EPERM"
+  }
+}
