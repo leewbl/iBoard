@@ -16,8 +16,10 @@ export function isFatalStartupLockLine(line) {
 
 async function main() {
 const mode = process.argv[2];
-assert(['baseline', 'transient', 'persistent'].includes(mode),
-  'usage: node real-startup-lock.mjs baseline|transient|persistent');
+const control = ['probe-released', 'probe-other', 'probe-no-lock'].includes(mode);
+const pairedTrigger = mode === 'probe-trigger';
+assert(control || pairedTrigger || ['baseline', 'transient', 'persistent'].includes(mode),
+  'usage: node real-startup-lock.mjs baseline|transient|persistent|probe-trigger|probe-released|probe-other|probe-no-lock');
 const holdMs = 15_000;
 const deadlineMs = 180_000;
 const origin = performance.now();
@@ -63,6 +65,7 @@ let afterAcquire = '';
 let lock;
 let acquired;
 let released;
+let targetStage;
 let readiness;
 let exit;
 let acquireError;
@@ -101,7 +104,7 @@ function releaseLock() {
   released = event('lock-released');
 }
 function inspectLine(line) {
-  if (!acquired) return;
+  if (!targetStage || (mode !== 'probe-no-lock' && !acquired)) return;
   if (/startup phase: sidecars\.worker-environments\.workspaces starting\b/.test(line)) {
     workspaceAttempts.push(event('workspace-recovery-started', { attempt: workspaceAttempts.length + 1 }));
   }
@@ -141,17 +144,20 @@ function collect(data, stream) {
   if (acquired) afterAcquire += text;
   if (output.length > 4_000_000) output = output.slice(-4_000_000);
   if (afterAcquire.length > 2_000_000) afterAcquire = afterAcquire.slice(-2_000_000);
-  if (!acquired && !acquireError && output.includes('sidecars.worker-environments starting')) {
-    event('target-stage-observed', { stage: 'sidecars.worker-environments' });
-    try {
-      lock = new DatabaseSync(join(state, 'state', 'openclaw.sqlite'));
-      lock.exec('PRAGMA busy_timeout=0; BEGIN IMMEDIATE');
-      acquired = event('lock-acquired', { statement: 'BEGIN IMMEDIATE' });
-      // Persistent mode never releases the lock before the observed process exit.
-      if (mode !== 'persistent') releaseTimer = setTimeout(releaseLock, holdMs);
-    } catch (error) {
-      acquireError = String(error);
-      event('lock-acquire-failed', { error: acquireError });
+  if (!targetStage && output.includes('sidecars.worker-environments starting')) {
+    targetStage = event('target-stage-observed', { stage: 'sidecars.worker-environments' });
+    if (mode !== 'probe-no-lock') {
+      try {
+        const target = mode === 'probe-other' ? 'separate-control.sqlite' : 'state/openclaw.sqlite';
+        lock = new DatabaseSync(join(state, target));
+        lock.exec('PRAGMA busy_timeout=0; BEGIN IMMEDIATE');
+        acquired = event('lock-acquired', { statement: 'BEGIN IMMEDIATE', database: target });
+        if (mode === 'probe-released') releaseLock();
+        else if (mode !== 'persistent' && mode !== 'probe-other') releaseTimer = setTimeout(releaseLock, holdMs);
+      } catch (error) {
+        acquireError = String(error);
+        event('lock-acquire-failed', { error: acquireError });
+      }
     }
   }
   lineBuffers[stream] += text;
@@ -173,10 +179,12 @@ function probe() {
 }
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let failure;
+let marker;
+let observedExit = 0;
 try {
   while (elapsed() < deadlineMs && !exit && !spawnError && !acquireError) {
     if (await probe()) {
-      if (released && activeStarted && workspaceFinished && workerStageFinished && gatewayReadyLog &&
+      if ((released || control) && activeStarted && workspaceFinished && workerStageFinished && gatewayReadyLog &&
           channelStartupCompleted) {
         readiness = event('gateway-ready-http', { status: 200 });
         break;
@@ -189,10 +197,39 @@ try {
   assert(!spawnError, `Gateway spawn failed: ${spawnError}`);
   assert(observedOomKill(memoryBefore, memorySnapshot()) !== true,
     'Container cgroup recorded an OOM kill; application verification is not established');
-  assert(acquired && !acquireError, 'Real lock was not acquired at the target startup stage');
-  assert(targetLockErrors.length > 0,
-    'No real lock-contention diagnostic for placementJournals.prune in workspace recovery');
-  if (mode === 'transient') {
+  assert(targetStage && !acquireError && (mode === 'probe-no-lock' || acquired),
+    'Target stage or required SQLite writer lock was not observed');
+  const recovered = mode === 'transient' || (pairedTrigger && readiness);
+  if (control) {
+    assert(workspaceAttempts.length > 0, 'The control did not reach the workspace recovery path');
+    if (mode === 'probe-released') {
+      assert(released && events.indexOf(released) < events.indexOf(workspaceAttempts[0]),
+        'The target lock was not released before the observed workspace attempt');
+    } else if (mode === 'probe-other') {
+      assert(acquired.database === 'separate-control.sqlite' && lock && !released,
+        'The separate SQLite writer was not held through observation');
+    } else {
+      assert(!acquired && !released, 'The no-contention control acquired a lock');
+    }
+    if (readiness) {
+      assert(!exit && !fatalStartupLockFailure && targetLockErrors.length === 0,
+        'The control did not demonstrate uninterrupted Gateway startup');
+      marker = {
+        'probe-released': 'GATEWAY_READY_AFTER_PRE_RELEASE',
+        'probe-other': 'GATEWAY_READY_WITH_SEPARATE_WRITER',
+        'probe-no-lock': 'GATEWAY_READY_WITH_NO_FIXTURE_LOCK',
+      }[mode];
+    } else {
+      assert(exit && !exit.cleanupStarted && exit.code !== null && exit.code !== 0,
+        'Expected spontaneous Gateway exit or HTTP readiness in the control');
+      marker = 'GATEWAY_CONTROL_STARTUP_REJECTED';
+      observedExit = 3;
+    }
+  } else {
+    assert(targetLockErrors.length > 0,
+      'No real lock-contention diagnostic for placementJournals.prune in workspace recovery');
+  }
+  if (!control && recovered) {
     assert(released, 'Lock release was not observed');
     assert(readiness && readiness.elapsedMs >= released.elapsedMs,
       'Gateway must become ready after release, not while the lock remains held');
@@ -208,7 +245,8 @@ try {
       'A fatal sidecar lock error was emitted');
     // Successful readiness after an observed real lock error proves application recovery;
     // this is not a claim that internal retry attempt counts were instrumented.
-  } else {
+    marker = 'REAL_LOCK_RECOVERY_PASS';
+  } else if (!control) {
     assert(fatalStartupLockFailure,
       'Expected fatal Gateway startup failure attributed to the real lock');
     assert(exit && !exit.cleanupStarted && exit.code !== null && exit.code !== 0,
@@ -222,8 +260,9 @@ try {
     if (mode === 'persistent') {
       assert(!released, 'Persistent lock must remain held through spontaneous Gateway exit');
     }
+    marker = 'REAL_LOCK_FAILURE_PASS';
   }
-  event('scenario-pass', { mode, realApplicationLockError: true });
+  event('scenario-pass', { mode, observation: marker, realApplicationLockError: targetLockErrors.length > 0 });
 } catch (error) {
   failure = error;
   event('scenario-fail', { mode, error: error.message });
@@ -252,7 +291,10 @@ try {
     cleanupConfirmed: !child.pid || Boolean(exit), error: failure?.message }));
 }
 if (failure) process.exitCode = 1;
-else console.log(mode === 'transient' ? 'REAL_LOCK_RECOVERY_PASS' : 'REAL_LOCK_FAILURE_PASS');
+else {
+  console.log(marker);
+  process.exitCode = observedExit;
+}
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

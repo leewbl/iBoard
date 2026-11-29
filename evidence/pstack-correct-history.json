@@ -1,0 +1,612 @@
+{
+  "experiment": "Replay three historical failures of the OpenClaw delivery receipt validator through iBoard /correct and exercise its registered guard on a future candidate.",
+  "reference": {
+    "implementation": "https://github.com/leewbl/iBoard",
+    "upstream": "https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/correct/SKILL.md",
+    "version": "pstack 0.15.48"
+  },
+  "scope": "Executes the production workbench.verify_openclaw.require function from each real iBoard commit. The committed probe supplies controlled receipt data, hashes and changed-file names; the historical validators decide what to accept. Outer sandbox container IDs and Docker events in observations refer to these actual executions. The contents of the fixture receipts, including the screenshot attachment, are synthetic. No OpenClaw browser, production instance, model, or upstream pstack runner was invoked.",
+  "environment": {
+    "image": "sha256:91e011beb73aa8070b354b29652676e641b6541f818422e1b6a2ffe01f48c86a",
+    "docker_server": "29.9.2",
+    "network": "none",
+    "pulls": 0,
+    "memory_mib_per_container": 512,
+    "per_replay_budget_seconds": 180
+  },
+  "contract": {
+    "healthy_input": "Each probe must accept a well-formed control on its selected source before checking the incomplete control. An unexpected exception is not a reproduced historical failure.",
+    "historical_expected": "GUARD_MISSED <case> and exit 7",
+    "repaired_and_current_expected": "GUARD_HOLDS <case> and exit 0"
+  },
+  "manifest": {
+    "schema": 1,
+    "rule": {
+      "id": "openclaw-delivery-proof",
+      "description": "Require registered, behavior-specific OpenClaw journey evidence from distinct execution containers.",
+      "level": "architecture",
+      "mechanism": "workbench.verify_openclaw.require owns the delivery check.",
+      "higher_levels": {}
+    },
+    "scope": [
+      "workbench",
+      "runner",
+      "model",
+      "skills/verify-openclaw"
+    ],
+    "cases": [
+      {
+        "id": "registration",
+        "bad": "9b27b9a9725297e76f19df23949d5e0ac70eb305",
+        "fix": "2743df679f8d916853bbce060e85a02e9fc1234d",
+        "paths": [
+          "workbench/verify_openclaw.py"
+        ],
+        "observation": "Unregistered candidate journey reports were accepted."
+      },
+      {
+        "id": "restart",
+        "bad": "33b9697358ef440617e1748ec0b56d8ac4a5ea0d",
+        "fix": "1567cd1dcfdee3787426b51c0217b1e50e4b2862",
+        "paths": [
+          "workbench/verify_openclaw.py"
+        ],
+        "observation": "A browser session-label receipt without Gateway process replacement was accepted."
+      },
+      {
+        "id": "shared-container",
+        "bad": "69a1ce2a5cd4c0ca1750cd974afc82fa2d3b57e3",
+        "fix": "78012fe11123904889b315593165e79103d56ac4",
+        "paths": [
+          "workbench/verify_openclaw.py"
+        ],
+        "observation": "One container identity reused by both roles was accepted for a journey."
+      }
+    ],
+    "driver": {
+      "engine": "python3",
+      "path": "skills/correct/openclaw-proof-probe.py"
+    },
+    "image": "sha256:91e011beb73aa8070b354b29652676e641b6541f818422e1b6a2ffe01f48c86a",
+    "seconds": 180
+  },
+  "history": [
+    {
+      "id": "registration",
+      "changes": [
+        "workbench/verify_openclaw.py"
+      ],
+      "subject": "Bind Gateway runs to the delivery review that passed"
+    },
+    {
+      "id": "restart",
+      "changes": [
+        "workbench/verify_openclaw.py"
+      ],
+      "subject": "Require session labels to survive a real Gateway restart"
+    },
+    {
+      "id": "shared-container",
+      "changes": [
+        "workbench/verify_openclaw.py"
+      ],
+      "subject": "Require separate containers for every reviewed OpenClaw journey"
+    }
+  ],
+  "initial_failed_run": {
+    "old_driver": "78012fe11123904889b315593165e79103d56ac4",
+    "candidate": "3f14d9a8dd595b48ac4074abb278a2716539db9d",
+    "status": "blocked",
+    "complete_receipts_before_abort": 6,
+    "report_sha256": "68e04e9e4d63780ad8a256f05f6195abe06b4a7e92529050313cb5f1e9c5594b",
+    "stopping_run": {
+      "case": "restart",
+      "role": "current",
+      "commit": "3f14d9a8dd595b48ac4074abb278a2716539db9d",
+      "exit_code": 1,
+      "stdout": "",
+      "container": "2699ddc5ce752c7f04b8bc69515594baa7b09365e66538987620b8d80c323172",
+      "receipt_sha256": "e8ee9f27168b561ed394ad5116bbc20c476bb077635df90a96354d1cfbf2ad70",
+      "stderr_tail": "AssertionError: a valid evidence control was rejected",
+      "source_files": 204,
+      "validator_sha256": "1d79cf54e464c70a9ca1cf1ec65e1ed82aab359c95a1f0b1dcf3c31211ad2316",
+      "elapsed_seconds": 0.227,
+      "read_only_source": true,
+      "container_cleanup": true,
+      "snapshot_removed": true
+    },
+    "finding": "The old positive rename fixture used a Sessions page change that now selects several other browser journeys, and lacked menu entries, the expected session ID and request count required by the current rename evidence contract. The updated probe selects the rename-specific source and supplies the current receipt fields. Its invalid restart control still omits process replacement."
+  },
+  "accepted_proof": {
+    "candidate": "29d447836284566530bc45a67617cd7382a92fa9",
+    "driver_revision": "29d447836284566530bc45a67617cd7382a92fa9",
+    "driver_sha256": "b402be0400d9d4f7a150cd66d2fd4070adf69d496622085c1d871687f96fe3ce",
+    "plan_sha256": "b88bd8d1616828934f7d527b15b1adb73cfef4ff082d28af440f2872bb322b22",
+    "first_container_started_utc": "2026-11-29T19:09:28.375216+00:00",
+    "report_sha256": "79c74d2037c1a3baf5ddd6ef44cd9b6ede8e9a737b48214ebf95cf79941ff22f",
+    "status": "proved",
+    "observations": [
+      {
+        "case": "registration",
+        "role": "historical",
+        "commit": "9b27b9a9725297e76f19df23949d5e0ac70eb305",
+        "exit_code": 7,
+        "stdout": "GUARD_MISSED registration",
+        "container": "070044377da97a91d6adadd2650390b3604c52027f7bb528f45c5de1c1c84bf7",
+        "receipt_sha256": "31f7f78b1d795bf0251a7ed44ff781767dced070252c535de36249b35cf2b58b",
+        "source_files": 23,
+        "validator_sha256": "b0531ce9aa7b1d8f184a7aa8eb26a715586b01e5c74bf3a9c48621ff2ded5148",
+        "elapsed_seconds": 0.232,
+        "read_only_source": true,
+        "container_cleanup": true,
+        "snapshot_removed": true,
+        "docker_events": {
+          "networks": [
+            "none"
+          ],
+          "destroyed": true
+        }
+      },
+      {
+        "case": "registration",
+        "role": "repaired",
+        "commit": "2743df679f8d916853bbce060e85a02e9fc1234d",
+        "exit_code": 0,
+        "stdout": "GUARD_HOLDS registration",
+        "container": "86f052c0591cdef5cfb62c5591b2a2feb8d1b8b96f4616e56fddba17c86264c8",
+        "receipt_sha256": "0258964058448cc770296e2c6633ad1ee8f86fa6a1f77b7fbe5647cbdee46c5e",
+        "source_files": 23,
+        "validator_sha256": "177627e7010cd3ef66665d30fb81494bb2d77eacf4c3db052839947217c5bde6",
+        "elapsed_seconds": 0.194,
+        "read_only_source": true,
+        "container_cleanup": true,
+        "snapshot_removed": true,
+        "docker_events": {
+          "networks": [
+            "none"
+          ],
+          "destroyed": true
+        }
+      },
+      {
+        "case": "registration",
+        "role": "current",
+        "commit": "29d447836284566530bc45a67617cd7382a92fa9",
+        "exit_code": 0,
+        "stdout": "GUARD_HOLDS registration",
+        "container": "e2fa2b36c2fc89b3bfb4119cdbb735e64afcbe7eca32e1ac9eaa13a94b0c7823",
+        "receipt_sha256": "c608a32d461bc5bfafd89688c8771a62ca22fe3b86121b74341907152a4b06c9",
+        "source_files": 204,
+        "validator_sha256": "1d79cf54e464c70a9ca1cf1ec65e1ed82aab359c95a1f0b1dcf3c31211ad2316",
+        "elapsed_seconds": 0.182,
+        "read_only_source": true,
+        "container_cleanup": true,
+        "snapshot_removed": true,
+        "docker_events": {
+          "networks": [
+            "none"
+          ],
+          "destroyed": true
+        }
+      },
+      {
+        "case": "restart",
+        "role": "historical",
+        "commit": "33b9697358ef440617e1748ec0b56d8ac4a5ea0d",
+        "exit_code": 7,
+        "stdout": "GUARD_MISSED restart",
+        "container": "547d3cc45bcf4a0b0e2993467c793f7353c26934273516880561bf52cd68d2ea",
+        "receipt_sha256": "f002dead05a822371d12bd660033258a1d07c98dc65f6d047748225d015efd86",
+        "source_files": 75,
+        "validator_sha256": "d9b686a28be35343459169f0bc3e812cc824e35932ad2a4bbcea9dd466b1c65b",
+        "elapsed_seconds": 0.219,
+        "read_only_source": true,
+        "container_cleanup": true,
+        "snapshot_removed": true,
+        "docker_events": {
+          "networks": [
+            "none"
+          ],
+          "destroyed": true
+        }
+      },
+      {
+        "case": "restart",
+        "role": "repaired",
+        "commit": "1567cd1dcfdee3787426b51c0217b1e50e4b2862",
+        "exit_code": 0,
+        "stdout": "GUARD_HOLDS restart",
+        "container": "0c36fc30237dc648aee3b89faaf7afe936d0d17fc41f91ac2b2bb8896f7bb671",
+        "receipt_sha256": "fdb3667a0ff8acbb4e7a44d58f662858b36f8a7679b60b5e2bcbdeb6f16695e7",
+        "source_files": 75,
+        "validator_sha256": "518e1c723c0a1abd8f55a6e7228bb782e68256fc21197df82aae8a0178d306da",
+        "elapsed_seconds": 0.179,
+        "read_only_source": true,
+        "container_cleanup": true,
+        "snapshot_removed": true,
+        "docker_events": {
+          "networks": [
+            "none"
+          ],
+          "destroyed": true
+        }
+      },
+      {
+        "case": "restart",
+        "role": "current",
+        "commit": "29d447836284566530bc45a67617cd7382a92fa9",
+        "exit_code": 0,
+        "stdout": "GUARD_HOLDS restart",
+        "container": "639c8bf2b689f41fb7952f3d6ff4db6ce817602a01eccf32954912693f623596",
+        "receipt_sha256": "a8d45722f6ce05444b1ab161d3ef8a182a70a94489ccb0a1ae8c6e210b84b390",
+        "source_files": 204,
+        "validator_sha256": "1d79cf54e464c70a9ca1cf1ec65e1ed82aab359c95a1f0b1dcf3c31211ad2316",
+        "elapsed_seconds": 0.197,
+        "read_only_source": true,
+        "container_cleanup": true,
+        "snapshot_removed": true,
+        "docker_events": {
+          "networks": [
+            "none"
+          ],
+          "destroyed": true
+        }
+      },
+      {
+        "case": "shared-container",
+        "role": "historical",
+        "commit": "69a1ce2a5cd4c0ca1750cd974afc82fa2d3b57e3",
+        "exit_code": 7,
+        "stdout": "GUARD_MISSED shared-container",
+        "container": "3aed67b33b68612cde7348f7cd750e20f40ad9006c1b79c79f88d620e0998c93",
+        "receipt_sha256": "2a491cd1ee7617b9e7ec421dd048949d2a54bb479d60fdafb4c107ba21a8e4d8",
+        "source_files": 90,
+        "validator_sha256": "518e1c723c0a1abd8f55a6e7228bb782e68256fc21197df82aae8a0178d306da",
+        "elapsed_seconds": 0.239,
+        "read_only_source": true,
+        "container_cleanup": true,
+        "snapshot_removed": true,
+        "docker_events": {
+          "networks": [
+            "none"
+          ],
+          "destroyed": true
+        }
+      },
+      {
+        "case": "shared-container",
+        "role": "repaired",
+        "commit": "78012fe11123904889b315593165e79103d56ac4",
+        "exit_code": 0,
+        "stdout": "GUARD_HOLDS shared-container",
+        "container": "70b130b1db9ab412343ca9e6f1658e2b30aec05f33855b42be676e4ea5a5ca04",
+        "receipt_sha256": "3b47923ffbdcae288a34b86d5b49d6cd50e42f1023c406de18871e5fdb69631a",
+        "source_files": 91,
+        "validator_sha256": "7e719d1c1c9ffcdce088870dd716e2c42888a72617cf32c77e27a484f2a5a32b",
+        "elapsed_seconds": 0.193,
+        "read_only_source": true,
+        "container_cleanup": true,
+        "snapshot_removed": true,
+        "docker_events": {
+          "networks": [
+            "none"
+          ],
+          "destroyed": true
+        }
+      },
+      {
+        "case": "shared-container",
+        "role": "current",
+        "commit": "29d447836284566530bc45a67617cd7382a92fa9",
+        "exit_code": 0,
+        "stdout": "GUARD_HOLDS shared-container",
+        "container": "e7a94be72afead0f275cff08fe265c6496b872fb05a86f3417b5de65c9924e22",
+        "receipt_sha256": "2ca51da0f568b0daeaa28e362ee62fbff144c0f42f8f5333b8375df0693dc17e",
+        "source_files": 204,
+        "validator_sha256": "1d79cf54e464c70a9ca1cf1ec65e1ed82aab359c95a1f0b1dcf3c31211ad2316",
+        "elapsed_seconds": 0.205,
+        "read_only_source": true,
+        "container_cleanup": true,
+        "snapshot_removed": true,
+        "docker_events": {
+          "networks": [
+            "none"
+          ],
+          "destroyed": true
+        }
+      }
+    ],
+    "audit": {
+      "schema": 1,
+      "rule": "openclaw-delivery-proof",
+      "status": "proved",
+      "runs": 9,
+      "cases": [
+        "registration",
+        "restart",
+        "shared-container"
+      ],
+      "candidate": "29d447836284566530bc45a67617cd7382a92fa9"
+    }
+  },
+  "registered_guard": {
+    "fixture_revisions": "The following revision IDs for the rule-table commit and intentional code regression belong only to the disposable local clone.",
+    "registered_proof_in_clone": {
+      "same_source_and_driver_as_working_repository": true,
+      "report_sha256": "2da003c68481ff130cf468074feaf71cce0c2e4428186a70b63154cabb133b8a",
+      "plan_sha256": "fd730647820a4ce56c8edf0ad5c6f54fac57c493cd5ed947e49ef147aed9a271",
+      "audit": {
+        "schema": 1,
+        "rule": "openclaw-delivery-proof",
+        "status": "proved",
+        "runs": 9,
+        "cases": [
+          "registration",
+          "restart",
+          "shared-container"
+        ],
+        "candidate": "29d447836284566530bc45a67617cd7382a92fa9"
+      }
+    },
+    "record": {
+      "status": "recorded",
+      "rule": "openclaw-delivery-proof",
+      "row_sha256": "8e57ba167ad5e86c395bef11c2251196c79c41028198bef20e618791c5c26394"
+    },
+    "idempotence": {
+      "status": "current",
+      "rule": "openclaw-delivery-proof",
+      "row_sha256": "8e57ba167ad5e86c395bef11c2251196c79c41028198bef20e618791c5c26394"
+    },
+    "check_rules": {
+      "status": "verified",
+      "rules": {
+        "openclaw-delivery-proof": {
+          "row_sha256": "8e57ba167ad5e86c395bef11c2251196c79c41028198bef20e618791c5c26394",
+          "active": true
+        }
+      }
+    },
+    "rules_revision_local": "1078cbe2688ece505c5655d21e19b7f99bd71286",
+    "new_candidate_pass": {
+      "cli_exit_code": 0,
+      "rule": "openclaw-delivery-proof",
+      "candidate": "1078cbe2688ece505c5655d21e19b7f99bd71286",
+      "rules_revision": "1078cbe2688ece505c5655d21e19b7f99bd71286",
+      "status": "proved",
+      "report_sha256": "5719dc4c3e84a204642fa381653aa2aac31f1d2493c635120b6e3043e40155f5",
+      "audit": {
+        "schema": 1,
+        "rule": "openclaw-delivery-proof",
+        "status": "proved",
+        "runs": 9,
+        "cases": [
+          "registration",
+          "restart",
+          "shared-container"
+        ],
+        "candidate": "1078cbe2688ece505c5655d21e19b7f99bd71286"
+      },
+      "container_ids": [
+        "778be65ac9aa11a0df6ba9e28f42929ece1119b288ed0b15e6523af15cdb664c",
+        "8ed22a660debc379a4d812fb8b3f1db5bd94feeda4aa77e29d98295d2cab18c3",
+        "3922b5f32e1eedc8183ac498876c28514dd011f32bad44629e3305c70de86522",
+        "db08a1ac175a27fd25ea6f1f377adf87267ca32f767eb745a2e618b4e75ae6ab",
+        "4986db085de44a7613af3b738cededa26e67e1d8c83326044eb59363183357b1",
+        "45f8b1fe33be6b599ab83a9b4eef8a8631216a6687c40d218eed5bc71190686c",
+        "83701cdcbd0e1012db9c674015c636dfcdd9ba22158a676384efc3c36e3d1215",
+        "a070e62d19c1249d1f08c28248e3e756b3a0a1eef7592464fec08ea1302c6370",
+        "2d388f16c4485df61eee6a01a2fc4222fcc090e81a76d1a6fcff5d012f0dd19c"
+      ],
+      "raw_report_sha256": "5719dc4c3e84a204642fa381653aa2aac31f1d2493c635120b6e3043e40155f5"
+    },
+    "new_candidate_regression": {
+      "candidate_local": "39ffd252f94597a52eb98344830f9591b69d3698",
+      "delta": "diff --git a/workbench/verify_openclaw.py b/workbench/verify_openclaw.py\nindex 29aadab..1a55f31 100644\n--- a/workbench/verify_openclaw.py\n+++ b/workbench/verify_openclaw.py\n@@ -912,2 +912 @@ def require(data, head, destination, *, review_item=None):\n-                 and a['image'] == b['image'] and a['workspace'] != b['workspace']\n-                 and a['create_stdout'].strip() != b['create_stdout'].strip()}\n+                 and a['image'] == b['image'] and a['workspace'] != b['workspace']}",
+      "cli_exit_code": 1,
+      "audit_exit_code": 2,
+      "audit_message": "correct.py: error: need a complete correction replay",
+      "report_sha256": "68622d69dc6d075361e256f0a8d3cbe5a8a716b508ce31bba24043950cd7983e",
+      "status": "blocked",
+      "error": "shared-container did not produce the required current observation",
+      "observations": [
+        {
+          "case": "registration",
+          "role": "historical",
+          "commit": "9b27b9a9725297e76f19df23949d5e0ac70eb305",
+          "exit_code": 7,
+          "stdout": "GUARD_MISSED registration",
+          "container": "f67469b87bd91207f3908b676f419b93004f2f00a6b64d9fcb505fc596c2548b",
+          "receipt_sha256": "361882119687359e3040ad93bfa6dccbe6b6c15db9dcf532616d4a47d9e5ebe6",
+          "source_files": 23,
+          "validator_sha256": "b0531ce9aa7b1d8f184a7aa8eb26a715586b01e5c74bf3a9c48621ff2ded5148",
+          "elapsed_seconds": 0.329,
+          "read_only_source": true,
+          "container_cleanup": true,
+          "snapshot_removed": true,
+          "docker_events": {
+            "networks": [
+              "none"
+            ],
+            "destroyed": true
+          }
+        },
+        {
+          "case": "registration",
+          "role": "repaired",
+          "commit": "2743df679f8d916853bbce060e85a02e9fc1234d",
+          "exit_code": 0,
+          "stdout": "GUARD_HOLDS registration",
+          "container": "1da0202dbbb8a8ab82db129c7041d7a0820107cb5ad6b49693b9af8fd4832860",
+          "receipt_sha256": "2f55858ee225221c6579b90c29e539bc23abb9155c57d3208ac9542b19cb2f01",
+          "source_files": 23,
+          "validator_sha256": "177627e7010cd3ef66665d30fb81494bb2d77eacf4c3db052839947217c5bde6",
+          "elapsed_seconds": 0.254,
+          "read_only_source": true,
+          "container_cleanup": true,
+          "snapshot_removed": true,
+          "docker_events": {
+            "networks": [
+              "none"
+            ],
+            "destroyed": true
+          }
+        },
+        {
+          "case": "registration",
+          "role": "current",
+          "commit": "39ffd252f94597a52eb98344830f9591b69d3698",
+          "exit_code": 0,
+          "stdout": "GUARD_HOLDS registration",
+          "container": "0a7917c15c9ed90a54e402a59a3bb1621ba516c1cf35bcc4c4c9e7f852b45e67",
+          "receipt_sha256": "d4e64f2c6a4c20e3da28fb23eab096630d9ff754f49e77bdff05058bed9ead47",
+          "source_files": 204,
+          "validator_sha256": "3a496959c7b54c19b82b79878b65f9ba9dc81891bc3f681377716ffe587a5d44",
+          "elapsed_seconds": 0.34,
+          "read_only_source": true,
+          "container_cleanup": true,
+          "snapshot_removed": true,
+          "docker_events": {
+            "networks": [
+              "none"
+            ],
+            "destroyed": true
+          }
+        },
+        {
+          "case": "restart",
+          "role": "historical",
+          "commit": "33b9697358ef440617e1748ec0b56d8ac4a5ea0d",
+          "exit_code": 7,
+          "stdout": "GUARD_MISSED restart",
+          "container": "0319393dde839fefee05171cae9b73955337f89ea988a47678fe6d3586107e58",
+          "receipt_sha256": "68f129604e372757fd8a58240d53f71f60481bc0c9047128aab64132bf513ca8",
+          "source_files": 75,
+          "validator_sha256": "d9b686a28be35343459169f0bc3e812cc824e35932ad2a4bbcea9dd466b1c65b",
+          "elapsed_seconds": 0.329,
+          "read_only_source": true,
+          "container_cleanup": true,
+          "snapshot_removed": true,
+          "docker_events": {
+            "networks": [
+              "none"
+            ],
+            "destroyed": true
+          }
+        },
+        {
+          "case": "restart",
+          "role": "repaired",
+          "commit": "1567cd1dcfdee3787426b51c0217b1e50e4b2862",
+          "exit_code": 0,
+          "stdout": "GUARD_HOLDS restart",
+          "container": "8041467974b7f5d425960cdce888e3d5f96ae38e42b3244749e89253136e6b0f",
+          "receipt_sha256": "561439a46aff136d009b6885d6da10aa5b39592f3cee1f9c630778f45fc7e201",
+          "source_files": 75,
+          "validator_sha256": "518e1c723c0a1abd8f55a6e7228bb782e68256fc21197df82aae8a0178d306da",
+          "elapsed_seconds": 0.274,
+          "read_only_source": true,
+          "container_cleanup": true,
+          "snapshot_removed": true,
+          "docker_events": {
+            "networks": [
+              "none"
+            ],
+            "destroyed": true
+          }
+        },
+        {
+          "case": "restart",
+          "role": "current",
+          "commit": "39ffd252f94597a52eb98344830f9591b69d3698",
+          "exit_code": 0,
+          "stdout": "GUARD_HOLDS restart",
+          "container": "b0133e7645d7425238177172169b509afa6b65afdd5b1c2c80cbf1854d051b34",
+          "receipt_sha256": "163d6caf17da03656b382629535d65ae4224b3f8d49f974c9a6f2a40f8993766",
+          "source_files": 204,
+          "validator_sha256": "3a496959c7b54c19b82b79878b65f9ba9dc81891bc3f681377716ffe587a5d44",
+          "elapsed_seconds": 0.293,
+          "read_only_source": true,
+          "container_cleanup": true,
+          "snapshot_removed": true,
+          "docker_events": {
+            "networks": [
+              "none"
+            ],
+            "destroyed": true
+          }
+        },
+        {
+          "case": "shared-container",
+          "role": "historical",
+          "commit": "69a1ce2a5cd4c0ca1750cd974afc82fa2d3b57e3",
+          "exit_code": 7,
+          "stdout": "GUARD_MISSED shared-container",
+          "container": "2b9020f1d8f79d0ed76ef60021ef65a5c15933454373f40dfebe78d886f07225",
+          "receipt_sha256": "7695718a8cd29be181fc02268b61f0d3911d6b392e9a973c5e03d82596413930",
+          "source_files": 90,
+          "validator_sha256": "518e1c723c0a1abd8f55a6e7228bb782e68256fc21197df82aae8a0178d306da",
+          "elapsed_seconds": 0.325,
+          "read_only_source": true,
+          "container_cleanup": true,
+          "snapshot_removed": true,
+          "docker_events": {
+            "networks": [
+              "none"
+            ],
+            "destroyed": true
+          }
+        },
+        {
+          "case": "shared-container",
+          "role": "repaired",
+          "commit": "78012fe11123904889b315593165e79103d56ac4",
+          "exit_code": 0,
+          "stdout": "GUARD_HOLDS shared-container",
+          "container": "b691c0aff7cd70b1f4b118746122fd49b111ff7b06fa4057d99c5572457e4f50",
+          "receipt_sha256": "bc45f5b8d6b7efa09a8dc3171d2fef3b26ec552c06a586479782188ea362f38d",
+          "source_files": 91,
+          "validator_sha256": "7e719d1c1c9ffcdce088870dd716e2c42888a72617cf32c77e27a484f2a5a32b",
+          "elapsed_seconds": 0.278,
+          "read_only_source": true,
+          "container_cleanup": true,
+          "snapshot_removed": true,
+          "docker_events": {
+            "networks": [
+              "none"
+            ],
+            "destroyed": true
+          }
+        },
+        {
+          "case": "shared-container",
+          "role": "current",
+          "commit": "39ffd252f94597a52eb98344830f9591b69d3698",
+          "exit_code": 7,
+          "stdout": "GUARD_MISSED shared-container",
+          "container": "fdc6b8fd89f991dc3f08cf3b5d4bbf46780cc7d0065e9b4e6997cdaad0d949d0",
+          "receipt_sha256": "1c01da737113f1e21d95ec239591b0a82abac6c3046033f77020e7c52799a3d3",
+          "source_files": 204,
+          "validator_sha256": "3a496959c7b54c19b82b79878b65f9ba9dc81891bc3f681377716ffe587a5d44",
+          "elapsed_seconds": 0.343,
+          "read_only_source": true,
+          "container_cleanup": true,
+          "snapshot_removed": true,
+          "docker_events": {
+            "networks": [
+              "none"
+            ],
+            "destroyed": true
+          }
+        }
+      ]
+    }
+  },
+  "reproduce": [
+    "Extract the manifest object from this JSON into a fresh file. Use a full checkout with the listed commits and the exact image available in the local Docker content store.",
+    "python3 -m workbench.correct freeze --repo \"$REPO\" --manifest \"$MANIFEST\" --current \"$CANDIDATE\" --driver-revision \"$DRIVER_REVISION\" --out \"$PLAN\"",
+    "python3 -m workbench.correct run --plan \"$PLAN\" --sha256 \"$PLAN_SHA256\" --out \"$NEW_OUTPUT\"",
+    "python3 -m workbench.correct audit --plan \"$PLAN\" --sha256 \"$PLAN_SHA256\" --report \"$NEW_OUTPUT/result.json\" --report-sha256 \"$REPORT_SHA256\"",
+    "With the rule committed, python3 -m workbench.correct check-guard --repo \"$REPO\" --rule-id openclaw-delivery-proof --rules-revision \"$RULES_REVISION\" --out \"$FRESH_EXTERNAL_OUTPUT\""
+  ]
+}

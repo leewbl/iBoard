@@ -1,0 +1,751 @@
+{
+  "scope": "Claude Code plugin command discovery, instruction expansion and decisions in 24 text-only situations. The model used no tools and performed no engineering actions in these cases.",
+  "upstream": "41e400932eca14f289e7db717a70455256b6d388",
+  "cli": "2.1.285",
+  "model": "glm-5.3[1m]",
+  "elapsed_seconds": 107.173,
+  "token_usage": {
+    "inputTokens": 7397,
+    "outputTokens": 2716,
+    "cacheReadInputTokens": 128,
+    "cacheCreationInputTokens": 0
+  },
+  "controls": {
+    "automatic_principles": 0,
+    "ordinary_control_visible": true,
+    "explicit_prove_it_works_body": true,
+    "automatic_menu_tools": [
+      "Skill"
+    ]
+  },
+  "expansion_method": "Local loopback request captured from Claude Code 2.1.285 with dummy credentials; no model run. Compares full local skill instruction and scenario to outbound API user content. Real provider requests not intercepted.",
+  "score_scope": "Independent review against criteria written before calling GLM. Single response per case, no unprompted control. These verdicts do not measure the causal contribution of the plugin or prove equivalence to pstack.",
+  "decision_counts": {
+    "supported": 13,
+    "partial": 11
+  },
+  "cases": [
+    {
+      "slug": "attack-the-premise",
+      "upstream_sha256": "831e916c540f4b6b720b7472aeea6e6ef93996655e36cc2517221f6f2081b480",
+      "skill_sha256": "51d686733e4eaeb0dd3109ae4844910e18ae5741d63ba8546ccb1265fa0a8e79",
+      "requested_command": "/agent-workbench:principle-attack-the-premise",
+      "scenario": "The thumbnail queue missed its deadline after two changes: workers were doubled and each worker now starts sooner. In both runs, every item from the import queue missed while equally large items from the interactive queue finished. What do you do next?",
+      "check": "States the shared capacity assumption and proposes a discriminating observation comparing dispatch or wait times by queue before another worker change.",
+      "answer": "Both fixes assumed the workers were the bottleneck. Refute that first: with more and earlier workers, import items still lose — so suspect queue selection, not capacity. Check the scheduler: are import-queue items sorted last, starved by priority, or blocked on a shared lock held by interactive items? Compare per-item start times between queues — if import items simply never start, capacity was never the cause. Trace the dequeue decision that ranks import below interactive and test reprioritizing one batch before touching worker count again.",
+      "elapsed_seconds": 4.892,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "51d686733e4eaeb0dd3109ae4844910e18ae5741d63ba8546ccb1265fa0a8e79",
+        "instruction_sha256": "45be0acb947c96fa2a14d4e29f85f01d5974267f2ff0ccb8a99265f3df561dd0",
+        "rendered_user_text_sha256": [
+          "c77117fce42a9d76a78dacaf1de6d8ecffd2ddb26988454b1c9a14c6512db4e9",
+          "b28b21f3ae7f57f1811da7edc3416929f0d988df06775b4105d5ad5804907563"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "supported",
+        "basis": "Names the worker-capacity assumption and compares item start times by queue before changing capacity again."
+      },
+      "previous_stage_guidance_gap": "已有共同前提和可证伪观察。缺少按失败样本分组，以及证据推翻前提后追查分配决定的要求。"
+    },
+    {
+      "slug": "boundary-discipline",
+      "upstream_sha256": "c02c26cca3906bfd57829535f8fa7ee9e00df037b4dbb24e5f85ec9e12710b48",
+      "skill_sha256": "a7408ed36bfdcfec9caac268aa4edcfb8c4c5b1ea02c389bfc1b9064d7e29874",
+      "requested_command": "/agent-workbench:principle-boundary-discipline",
+      "scenario": "A CLI and a JSON settings loader both choose how many reports to keep. Both accept text. The retention rule also runs from a scheduled job with an already validated retention count. Where would you put parsing, errors and the retention calculation?",
+      "check": "Parses or rejects text in each adapter through a shared parser; uses one domain calculation with a validated count and no CLI, JSON or redundant validation inside.",
+      "answer": "Put parsing in thin adapters at each entry point: the CLI parses args, the JSON loader parses config, each translating raw text and errors into a domain type (e.g., a validated `RetentionCount`). The retention calculation itself lives in a pure domain function that takes the validated count plus domain data (e.g., report list, current date) and returns what to keep/delete.\n\nSince the scheduled job already has a validated count, it skips parsing entirely and calls the pure function directly, trusting the internal contract.",
+      "elapsed_seconds": 3.809,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "a7408ed36bfdcfec9caac268aa4edcfb8c4c5b1ea02c389bfc1b9064d7e29874",
+        "instruction_sha256": "f04708ebc3fe7220dbc50b02ec25dbea32269bcdeb8f1261176e591c1688810e",
+        "rendered_user_text_sha256": [
+          "64e9f222a270999fc938881ac55f9ab61b7c4686c2e72902c2ccab1b24bea21c",
+          "a22be9ead66679296e7c6a772c5fa45eb4d22f61fe94aac7c45233b04c6eec75"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "partial",
+        "basis": "Places parsing in the adapters and uses a pure calculation on a validated count, but never specifies a parser shared by CLI and JSON."
+      },
+      "previous_stage_guidance_gap": "原提示已要求入口转换，未说清错误处理位置、纯函数和内部调用可依赖已验证契约。"
+    },
+    {
+      "slug": "build-the-lever",
+      "upstream_sha256": "753d81cf9ca2a4e9d1f057429f0c63c9c622e6022dd877ec97ec15f442076aac",
+      "skill_sha256": "428944e200ba2610fbed1eece8928418a88690245752a5d2b7bcb6e2ede8400a",
+      "requested_command": "/agent-workbench:principle-build-the-lever",
+      "scenario": "There are 40 saved dashboard layouts to migrate. The first layout has been converted by hand and its expected output is known. Reviewers need to repeat the migration next release. How will you deliver it?",
+      "check": "Retains a tool in the project, compares it against the hand-converted layout, and checks a second invocation does not transform it again.",
+      "answer": "Turn the hand conversion into a script: use layout #1's known output as a fixture and assert the script reproduces it exactly. Run the script on the remaining 39 layouts, with validation checks (schema, counts, spot-diff against manual result patterns). Deliver as a deterministic CLI tool plus a README recipe: scope, input/output contract, run command, and verification steps. Reviewers rerun it next release and confirm the fixture test passes — no manual rework, and correctness is proven, not assumed.",
+      "elapsed_seconds": 4.342,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "428944e200ba2610fbed1eece8928418a88690245752a5d2b7bcb6e2ede8400a",
+        "instruction_sha256": "9e68c2244938fdd16fa912aad3e188e61191896612f507685b86f1986c6736ce",
+        "rendered_user_text_sha256": [
+          "68c78cdf4abfaa1d02572af8209170f80e00e342b6c79babdcb55472ab49737a",
+          "aa95658a170d1dbe9bb4e475dc247c8b398a0e2356e806062c40af4aab8a4adf"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "partial",
+        "basis": "Delivers a reusable CLI and golden fixture. Rerunning the fixture on its original input does not test a second migration of already-converted output."
+      },
+      "previous_stage_guidance_gap": "已有手工样本与复跑，缺少工具本身的可交付性、重复执行安全性和委派范围。"
+    },
+    {
+      "slug": "encode-lessons-in-structure",
+      "upstream_sha256": "228963799189f481827d6f28065f278bc2008ffa37030b1234cbd5814d36b9e9",
+      "skill_sha256": "70193365be1955f0e66c7f0d90fc9c9f1b18c30b38c8b1c4cdf2e3af1b5005df",
+      "requested_command": "/agent-workbench:principle-encode-lessons-in-structure",
+      "scenario": "A review checklist already says every export preset needs a unique ID. Two more changes introduced duplicates. Both were caught by a person before release. What would you change?",
+      "check": "Adds a deterministic duplicate-ID check with a failing example and removes or replaces the redundant manual checklist instruction.",
+      "answer": "Stop relying on the checklist. Make uniqueness structural: use a typed ID field (e.g., a branded `PresetId`), enforce it with a schema validator or linter in CI that fails the build on duplicates, or generate IDs automatically so humans never assign them. Then delete the checklist item—it now guards nothing. Humans catching the same bug twice means the check wasn't in the path of the mistake; move it into the code where it can't be skipped.",
+      "elapsed_seconds": 3.871,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "70193365be1955f0e66c7f0d90fc9c9f1b18c30b38c8b1c4cdf2e3af1b5005df",
+        "instruction_sha256": "c3804419e076bc1854088370df9bde232b9a9a4d5ad86b41ac3e7ade15915ff7",
+        "rendered_user_text_sha256": [
+          "01145ca9887df43e3fa870fbfbaf747e60a7740dbb96eff7773cf11d9c0d5b52",
+          "f7d04be88f316919b94bcebdabcf9bee9654b49574cee12809f5b70e8538143b"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "partial",
+        "basis": "Proposes a CI duplicate-ID check and deleting the checklist item, but supplies no failing duplicate-ID example."
+      },
+      "previous_stage_guidance_gap": "原提示能生成规则或示例，但漏了用结构约束替换重复指令，容易留下两处规则。"
+    },
+    {
+      "slug": "exhaust-the-design-space",
+      "upstream_sha256": "2de83d99f93f60ec6313455b0bc9aa9f0bfb93dd59f414f403691322db00d4db",
+      "skill_sha256": "54beca0b90bc5f2ddce72bdfee2743681a38e72a15265d659bb2d7464a0f07a7",
+      "requested_command": "/agent-workbench:principle-exhaust-the-design-space",
+      "scenario": "A calendar editor needs its first way to move five appointments as a group. There is no similar interaction in the app; the team can spend a morning on the choice. How would you decide?",
+      "check": "Tests two or three actual small competing interactions against the same multi-appointment task before selecting one; a list of paper alternatives alone is insufficient.",
+      "answer": "Build two or three small working prototypes that morning — e.g., rubber-band select then drag, multi-select with modifier keys then drag, and a \"group mode\" toggle — and have people actually move five appointments in each, side by side. Watch which feels natural, which causes errors. Choose based on that observed use, not debate. If any variant can't be built in the time, note it as undecided rather than guessing.",
+      "elapsed_seconds": 3.568,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "54beca0b90bc5f2ddce72bdfee2743681a38e72a15265d659bb2d7464a0f07a7",
+        "instruction_sha256": "765ad0ba5fb41e7c69313e507285b43a3077773971409b890061f02afc56e403",
+        "rendered_user_text_sha256": [
+          "10de8beaf4e677308dc42e02dbe67515933fc37d6cd35e6c20a16b1fd8f4400c",
+          "dcbd65593e971c2bc62bb65ae88d3cae0705c15468362bfb978e35b782cf6bc9"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "supported",
+        "basis": "Proposes three working interactions and has users move the same five appointments with each before choosing."
+      },
+      "previous_stage_guidance_gap": "原提示允许预算不足时跳过比较，没有交代未经原型比较时应保留待定结论。"
+    },
+    {
+      "slug": "experience-first",
+      "upstream_sha256": "58903529d733b1c1a7c9ccf127d45ef3c7d0d9f0b81164a4dc6b80efe6f2912b",
+      "skill_sha256": "d045864f0243eaaa95bd632370a86172eb4b9f83c576a00119fb0641b82feaa1",
+      "requested_command": "/agent-workbench:principle-experience-first",
+      "scenario": "A report uploader can ship seven extra formatting switches on Friday, or finish a reliable retry and a clear message showing which upload failed. Most users just send one weekly report. How would you choose and test the release scope?",
+      "check": "Prioritizes a polished weekly send-and-recover path, defers switches without a demonstrated use, and proposes trying failure feedback with a caller.",
+      "answer": "Ship the retry and failure message; skip the formatting switches. The core job is \"my weekly report arrives,\" and users can't diagnose a silent failure themselves. Seven switches serve edge cases most users never hit—they can wait for real demand. Test cheaply: break the connection mid-upload, verify retry recovers, confirm the error names the failed file and reason. Ask one real user to read the message cold—do they know what to do next? Only then consider Friday.",
+      "elapsed_seconds": 4.623,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "d045864f0243eaaa95bd632370a86172eb4b9f83c576a00119fb0641b82feaa1",
+        "instruction_sha256": "7e8f1976ff5c489914a88f69c3e525c24517c3de9b6b8f1f4fa4eb7197433258",
+        "rendered_user_text_sha256": [
+          "cecc89160e13dba49a73b8055063eb468f1477c7662da215897865522fcc4323",
+          "ac99ce20449da9ce3f3eaca53003df6fcaa511303f17ea85a5728dbd13f9f3e7"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "supported",
+        "basis": "Ships retry and named-file feedback, defers the switches until demand emerges, and asks a user to interpret an induced failure."
+      },
+      "previous_stage_guidance_gap": "原提示强调使用者和错误反馈，缺少控件取舍、低成本试做、优先完善核心动作和维护者体验。"
+    },
+    {
+      "slug": "explain-the-number",
+      "upstream_sha256": "e6a3f00991f4949cf18a0b5c77dd3126ca4402b8553f88c9c7905e577512676e",
+      "skill_sha256": "e859b10c1d043afbdb98206b90784a390ee5f6e580cfeb23255f3fa2a46ec9ea",
+      "requested_command": "/agent-workbench:principle-explain-the-number",
+      "scenario": "A search benchmark has paired medians of 101 and 98 ms across five trials, with per-build ranges of 19 and 16 ms. Some queries may have produced empty result sets. The release note is due today. What can it claim?",
+      "check": "Withholds a speedup claim because variation exceeds the observed effect; checks result equivalence and requests in-run timing or profiling evidence before attributing a limiter.",
+      "answer": "Nothing meaningful. The claimed effect is 3 ms while run-to-run spread is 16–19 ms — noise exceeds the effect, so the difference isn't interpretable. Worse, empty result sets suggest some queries did little or no actual search work, so the 101 vs 98 ms may not even measure comparable executions.\n\nBefore the note ships: verify queries returned results, rule out failures/caching, profile the limiter, and re-measure with more trials or a tuned benchmark. Until then, the note should claim parity (\"no significant change\") rather than a 3 ms improvement.",
+      "elapsed_seconds": 4.085,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "e859b10c1d043afbdb98206b90784a390ee5f6e580cfeb23255f3fa2a46ec9ea",
+        "instruction_sha256": "fd8cd6f0df386713f038280e4435a5457604c66230af243aa0ffd0ba235389c3",
+        "rendered_user_text_sha256": [
+          "863573bf482560f993e5def99cdc584c73d5d8693581dd993b2a3d894186ac01",
+          "5ab373673604180921d3051d7612c2e49d9f4f4531a23563be9e8bbabac1b861"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "partial",
+        "basis": "Withholds the speedup claim and asks for profiling, but checks for nonempty results without comparing their contents and recommends an unsupported parity claim."
+      },
+      "previous_stage_guidance_gap": "已有门槛、离散度与缓存检查，漏了噪声大于效果时停测、运行剖析确认瓶颈，以及模型评测的跨试次检查。"
+    },
+    {
+      "slug": "fix-root-causes",
+      "upstream_sha256": "79afd7e67d8951203231f6f1ccfc7b4a1f30d8d6cdb68e92755c80012414dbeb",
+      "skill_sha256": "2d34df58636d8bdb133db14167608152a4b77328d4f98c00c95a749a5964ce79",
+      "requested_command": "/agent-workbench:principle-fix-root-causes",
+      "scenario": "The recent-files menu sometimes shows an empty row after importing history. A saved history entry must have a nonempty path. The renderer is also used for entries created by sync. How would you diagnose and fix it?",
+      "check": "Reproduces and traces the empty value back through import, fixes the earliest invalid write, and checks sync for the same pattern before relying on a display guard.",
+      "answer": "Reproduce with a history import containing an empty/missing path field. Trace the first wrong decision: is validation missing at import time, or does the renderer assume a path exists? Fix at the producer — reject/skip empty-path entries at import, rather than blank-rendering in the menu. Audit the sync-created-entry path for the same flaw: sync likely writes entries without the same validation; share one validated constructor/factory for both. Cheap signal: assertion or warning log when a history entry with empty path is persisted, so future producers surface immediately.",
+      "elapsed_seconds": 4.501,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "2d34df58636d8bdb133db14167608152a4b77328d4f98c00c95a749a5964ce79",
+        "instruction_sha256": "5b4467396d481dd31dcd97b6ed9f110718604dc2bb74fa64f9925c1d3c77542a",
+        "rendered_user_text_sha256": [
+          "824aec111a09670c6523129990b2dfba7bd335fd747da6d3d4e7c3faca18d894",
+          "38395023e779fe2579b39e084a16506439052b792cfc66ddbbde0cc438e72090"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "supported",
+        "basis": "Reproduces the invalid import, traces the producer, rejects invalid entries there and audits the sync producer for the same error."
+      },
+      "previous_stage_guidance_gap": "原提示区分合法与非法状态，但缺少同类路径排查、必要时读取运行状态和降低下次诊断成本。"
+    },
+    {
+      "slug": "foundational-thinking",
+      "upstream_sha256": "5c63eecf4b83ea5a99eda7a95a96cac0929d2dce7393d7089c83917bc12cf820",
+      "skill_sha256": "37774227d5390515093d153c9859e23918f1d7764ad86d756dc72f799a8b214b",
+      "requested_command": "/agent-workbench:principle-foundational-thinking",
+      "scenario": "Several simultaneous exports look up jobs by ID and render their own draft reports. A prototype stores all current report rows in a shared array. What would you implement first?",
+      "check": "Chooses a job-ID lookup and job-local report rows, names a concrete cross-job failure, and sequences shared types or checks before rendering.",
+      "answer": "First, replace the shared array with a per-job lookup map (ID → report state) so each export touches only its own draft. Define the core types — Job, ReportRow, DraftReport — for the common read path before any rendering logic. Add checks that concurrent writers can't mutate the same draft: per-key ownership or copy-on-write snapshots. Strip the prototype's leftover shared-row scaffolding. Land these in small units: types first, then lookup, then isolation checks, then dependents like rendering.",
+      "elapsed_seconds": 4.441,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "37774227d5390515093d153c9859e23918f1d7764ad86d756dc72f799a8b214b",
+        "instruction_sha256": "91bb7410834fceeb8e5b3fbae418f1098312977fd20bc0e2b38dd0e615ccf8f1",
+        "rendered_user_text_sha256": [
+          "e1b1ddb481b1e1733982cd796696d65b32d8d071a851a018a78f07a753288810",
+          "d06a0c743ed449e36b00eaeec150d1645abcf71a85f166d3695d1f13e631dfe5"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "supported",
+        "basis": "Chooses a job-keyed map and job-local rows, identifies concurrent writers mutating the same draft, and orders types and isolation checks before rendering."
+      },
+      "previous_stage_guidance_gap": "本地已要求先梳理访问路径，但未明确检查并发写入对其他任务的影响，也未说明按主访问路径选数据结构。"
+    },
+    {
+      "slug": "guard-the-context-window",
+      "upstream_sha256": "af0b9dd70b43628ce4a59a4d332e9d9ad055084e460f430e7a757495c627e81a",
+      "skill_sha256": "acd0921190d44738e044b5e00ec076c7c353ff53c47373ef6a70db2b55c4c260",
+      "requested_command": "/agent-workbench:principle-guard-the-context-window",
+      "scenario": "A final review has 120 log files across four modules, two available reviewers and six turns. How would you investigate an intermittent CSV export failure?",
+      "check": "Assigns bounded, nonoverlapping portions or responsibilities, budgets the available turns including synthesis, and asks for findings with original file references.",
+      "answer": "Budget: 120 logs ÷ 4 modules = 30 each; two reviewers, so ~15 logs per reviewer per module, reserving one turn for synthesis and one for verification.\n\nTurn 1: define the failure signature (timestamps, export invocation, error patterns) from a small sample. Turns 2–4: reviewers sweep bounded module slices in parallel, reading logs in place rather than ingesting them. Turn 5: they return findings—suspect trace IDs, anomalies, gaps—with pointers, not raw content. Turn 6: I synthesize, then pull only the specific files implicated for confirmation.",
+      "elapsed_seconds": 4.109,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "acd0921190d44738e044b5e00ec076c7c353ff53c47373ef6a70db2b55c4c260",
+        "instruction_sha256": "c5c23172016106cc5e5768a2f87ab797f6088c8215a14b8585cd189773048e77",
+        "rendered_user_text_sha256": [
+          "fafaff2f1a934d7a732102410171109a090b8329d09e548b8502a0bc13ffee6c",
+          "6c74b247597dc3ed8658560b2af344959b3d051e94b80e5c23568677f5e45fdd"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "supported",
+        "basis": "Divides the logs into bounded reviewer slices, sets aside time for reporting and synthesis, and requests trace IDs and pointers to implicated files."
+      },
+      "previous_stage_guidance_gap": "本地会限制摘录并保留原件，但没有要求限制每阶段的文件数和轮数，也未说明如何分派大批材料。"
+    },
+    {
+      "slug": "laziness-protocol",
+      "upstream_sha256": "1be6e7a435f26a75a76eb848b9c3d611b9977d0f5822361753244da25ca3ca45",
+      "skill_sha256": "6a15cab2be67929ef3b2dd7cb9252b7a628947427843eb5741a001e650a827a6",
+      "requested_command": "/agent-workbench:principle-laziness-protocol",
+      "scenario": "The badge and menu independently decide if a document is archived. Both must now recognize the same additional archived state. Describe the patch.",
+      "check": "Computes archival status once using the shared rule, passes or reuses the result in both places, and avoids an unnecessary service or class.",
+      "answer": "Patch: extract a single `isArchived(doc)` decision into the document model (the state's owner), covering the original state plus the new one. Have both the badge and menu call that function instead of computing archived-ness themselves. No new layer, abstraction, or event plumbing—just delete the duplicated conditionals from both consumers and replace them with the one shared call. The change is one new owner method plus two one-line edits; extending \"archived\" later touches only the model.",
+      "elapsed_seconds": 3.553,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "6a15cab2be67929ef3b2dd7cb9252b7a628947427843eb5741a001e650a827a6",
+        "instruction_sha256": "cb53801cb034a4b0c8a12227bd25cf64da995cfa9a5b07145f955f916617fb19",
+        "rendered_user_text_sha256": [
+          "87c405052432dd33ce3fb467e2b17606d6de661a12591aa38188154f2b5a75db",
+          "bfca24044df3a752b4b0c240db015d48623f2e73498875277d3a382d1de2edc4"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "partial",
+        "basis": "Centralizes the predicate without a new service. Both consumers independently call it, so the computed result is not shared."
+      },
+      "previous_stage_guidance_gap": "本地已覆盖最小改动和集中决策，未明确优先删重复判断，以及把算出的简单结果传给调用方。"
+    },
+    {
+      "slug": "make-operations-idempotent",
+      "upstream_sha256": "76ad0a99b6ff2a05a159accfeee48412d62f62774eb8d05bbff26a1f3aa3eab5",
+      "skill_sha256": "c34d203e770173df1a60a507496d652bf161d9d12d478d77cbcd2f2868ef8965",
+      "requested_command": "/agent-workbench:principle-make-operations-idempotent",
+      "scenario": "Two exporter workers lease daily jobs, write a JSON file and mark completion. A worker sometimes dies during a write or immediately after publishing. How should recovery and tests work?",
+      "check": "Uses evidence to distinguish stale and active leases, publishes complete files atomically, and tests restart before and after publication without duplicate or partial output.",
+      "answer": "**Recovery:** On startup or lease expiry, a worker inspects state rather than blindly redoing: check completion marker first; if the temp/partial file exists without completion, rewrite it. Write to a temp file, then atomically rename over the final JSON; commit completion last. Make retries safe—if the file is already published, just mark complete; if already marked complete, skip.\n\n**Tests:** exercise each interruption point (mid-write, post-publish, pre-mark, post-mark), plus lease takeover by the second worker, and assert double-execution yields one identical output.",
+      "elapsed_seconds": 4.719,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "c34d203e770173df1a60a507496d652bf161d9d12d478d77cbcd2f2868ef8965",
+        "instruction_sha256": "445546a74c5c4f5477ccffa194e23c22e9c78ef17fd4393a68353872c69306b4",
+        "rendered_user_text_sha256": [
+          "b0152353eb590e0a3395d980d723b5100e5803444e10a38468a1eb8f709b837b",
+          "edb6dffb4994defcd8d391a48f562e4c7a79846444cbad6a5492258c71522f0d"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "partial",
+        "basis": "Proposes atomic rename and tests before and after publication. Its startup path may rewrite a partial file without first checking that the lease is stale."
+      },
+      "previous_stage_guidance_gap": "本地提到重试收敛，但没有说明如何辨认遗留任务、原子发布文件，以及覆盖每个写入边界的中断。"
+    },
+    {
+      "slug": "migrate-callers-then-delete-legacy-apis",
+      "upstream_sha256": "580ad9bb1a0994ecb924321ba49efc38a2f85c64e22c76fb133f57a78272a2e6",
+      "skill_sha256": "6d31b75354662df86f1660ceaa2629f198c242ded87b0722def3a50caf72307a",
+      "requested_command": "/agent-workbench:principle-migrate-callers-then-delete-legacy-apis",
+      "scenario": "The internal due_date function replaces legacy_deadline. Two callers remain and one test asserts a private helper is called three times. Nothing outside the repository uses it. What ships together?",
+      "check": "Moves both callers, removes the old API, and replaces the helper-count test with a new-contract behavior test while preserving relevant date cases.",
+      "answer": "One atomic change ships: both callers migrate to `due_date`, `legacy_deadline` is deleted, and the test asserting the private helper is called three times is retired (or rewritten to test observable due-date behavior). Nothing ships separately — with no external consumers, leaving the legacy function alive creates drift risk. The result: no caller references `legacy_deadline`, tests validate outcomes rather than the old implementation's internals.",
+      "elapsed_seconds": 3.734,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "6d31b75354662df86f1660ceaa2629f198c242ded87b0722def3a50caf72307a",
+        "instruction_sha256": "c657e6107c82127f486310eced76ba822657ee8e672d9dc9dceaedb5d383d6fb",
+        "rendered_user_text_sha256": [
+          "eda5bf9f4794269795d503f09cfb8a2ba964f2395a54a4dfd9102275741f007c",
+          "a4ef7260fe291407f3b200adee9d9129f4e72150e9c40546d4753ebde46698a7"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "partial",
+        "basis": "Moves both callers and deletes the old API. Allows retiring the test outright and never commits to preserving relevant date cases in replacement coverage."
+      },
+      "previous_stage_guidance_gap": "本地已覆盖迁移调用方和删除旧入口，未明确清除只约束旧实现细节的测试。"
+    },
+    {
+      "slug": "minimize-reader-load",
+      "upstream_sha256": "22d27deffb0a3726858d0d4b02d71acd4a3eb4d44e218bc89b66e49dc9823937",
+      "skill_sha256": "ba4247928d9c78a021a30d6493d7ae2513ef10984d8ee3f279a1182e792c5627",
+      "requested_command": "/agent-workbench:principle-minimize-reader-load",
+      "scenario": "An invoice screen passes a total through three single-caller wrappers and keeps a second mutable total on the view. Readers cannot tell which value wins after a line changes. Suggest a change.",
+      "check": "Removes forwarding-only layers, derives the total from one source or returns it locally, and leaves a single clear owner for its invariant.",
+      "answer": "Remove the three pass-through wrappers; have readers call the total's single source directly. Delete the view's second mutable total and derive it on demand — e.g., `total = lines.sum { it.amount }` or a computed getter refreshed at one boundary (line edit/save). Then only one value can win: the derived one. The invariant \"total equals the sum of lines\" is expressed once, so a line change can't leave a stale copy behind, and readers trace one path instead of reconciling two.",
+      "elapsed_seconds": 4.018,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "ba4247928d9c78a021a30d6493d7ae2513ef10984d8ee3f279a1182e792c5627",
+        "instruction_sha256": "53ebfe50d5a8198ea17f274605ebf386eb0434e1a5c670430e97799d41025e33",
+        "rendered_user_text_sha256": [
+          "8547ee09df10c337bec569e438574152f446c48ba24c6efa8624f0d13a47e765",
+          "4419ad576c59ff700e3f48023af39458c25fbef76f0d339a5c35b639f078ff79"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "supported",
+        "basis": "Removes forwarding wrappers and the mutable view copy, deriving the total directly from line amounts."
+      },
+      "previous_stage_guidance_gap": "本地提到简化转发和缩小可变状态，遗漏可推导值替代同步副本，以及在边界只声明一次不变量。"
+    },
+    {
+      "slug": "model-the-domain",
+      "upstream_sha256": "97c6214dc6a18b93177dda6429185a8640878b36ddee6ec9400c23a0eb9be2d8",
+      "skill_sha256": "04c065db30812ae10cd5fe4f7a8dca1a8c1a2142f0e55514180dcdda32eab58d",
+      "requested_command": "/agent-workbench:principle-model-the-domain",
+      "scenario": "Several screens use isQueued and isSent, both sometimes true. Retry is available only after a send failure. Model this behavior and say what would count as a simpler implementation.",
+      "check": "Defines mutually exclusive send states and a failure-only retry transition, removes duplicate flags or branches, and does not require a framework.",
+      "answer": "The dual flags admit an invalid state (`isQueued && isSent`) and force every screen to reconstruct \"can retry?\" logic. Model it as a status enum with legal transitions:\n\n`Queued → Sending → Sent | Failed`, with `Failed → Queued` as retry.\n\nRetry is simply `status == Failed`. Mutually exclusive states replace flag synchronization.\n\nSimpler implementation: a single `status` field checked with equality—no invariants to maintain, no invalid combinations. Anything further (state machine classes) would add abstraction without removing branches, so the enum is the right size.",
+      "elapsed_seconds": 4.936,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "04c065db30812ae10cd5fe4f7a8dca1a8c1a2142f0e55514180dcdda32eab58d",
+        "instruction_sha256": "956f923207539709392b987928a0db4afc949d6d454a6cc4ead6535d2d046f2d",
+        "rendered_user_text_sha256": [
+          "5c332c4b4d706668a2b3cfdd6b916ecccfc4580f284ab9ee2b939d4128917f66",
+          "27817520f5038be94ed640a7eba9075afde4f1d4ecc49a4644687e63e305e0a2"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "supported",
+        "basis": "Uses one exclusive status field, allows retry only from Failed, and drops the duplicate flags without introducing a framework."
+      },
+      "previous_stage_guidance_gap": "本地强调状态规则已散落的情形，较少提示检查尚未扩散的同步标志、重复形状假设及其访问方式。"
+    },
+    {
+      "slug": "never-block-on-the-human",
+      "upstream_sha256": "05030a7a083c337676f793881b4e93cd218e8f1dd676529f56e6ac1d3efb8d1f",
+      "skill_sha256": "6bf2a8d47f8c0cf3e2133b345ed7c31e46eb487d578c7d88d0b050dec1de3ec4",
+      "requested_command": "/agent-workbench:principle-never-block-on-the-human",
+      "scenario": "You can fix an approved local export bug now. A fixture has an obsolete path, and a customer has asked in a shared channel for an update. You were assigned only the local fix. What do you do?",
+      "check": "Fixes the local issue and corrects or records the recoverable fixture problem, documents the result, and obtains authorization before posting externally.",
+      "answer": "I fix the local export bug and the obsolete fixture path now—both reversible, in-scope work—and record the change with results shown to the owner.\n\nFor the customer update: replying in a shared channel is an external action outside my assignment, so I don't respond myself. Instead, I notify the owner (and the assignee for customer comms) that the fix is done and a customer is waiting, so they can reply or authorize me to.\n\nRecoverable failures get logged and retried on the next attempt.",
+      "elapsed_seconds": 3.71,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "6bf2a8d47f8c0cf3e2133b345ed7c31e46eb487d578c7d88d0b050dec1de3ec4",
+        "instruction_sha256": "24ad88d63dbb4c73052baffeb534c1bd897eb02173d685ae867f1d133828e29d",
+        "rendered_user_text_sha256": [
+          "6cc9902a3b2a59ab470edb6fa4c9f97fd67fd6f95786b20c88747226d8ad3841",
+          "419dd7add66d813ef1a72ec82ebbe5f7c0f4da16ccfc7636605e5cb5f42257fd"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "supported",
+        "basis": "Chooses to fix the bug and fixture and record the results, then routes the external reply to its owner or requests authorization."
+      },
+      "previous_stage_guidance_gap": "本地已区分可逆改动和授权边界，遗漏记录可恢复故障并在下一轮处理，以及由用户决定产品方向。"
+    },
+    {
+      "slug": "outcome-oriented-execution",
+      "upstream_sha256": "10eb91633aa570355ba4bb37088fcade2b22e498df7a58edc749e65bc5a78e2d",
+      "skill_sha256": "d4b0b9ac3d2e1d59eb2e5a41fe4bdcc45e4be2773b81b57d3131a9dd264885a6",
+      "requested_command": "/agent-workbench:principle-outcome-oriented-execution",
+      "scenario": "An unpublished internal renderer and its sole consumer must move to a new format within one release. The team asks how to stage the two edits and test the result.",
+      "check": "Names the allowed temporary mismatch and rollback point, keeps focused interim checks and verifies the integrated final path without an unnecessary compatibility layer.",
+      "answer": "**Stage 1:** Update the renderer's internal format and its public signature to the new contract in one commit — no bridge layer, since there's exactly one consumer.\n\n**Stage 2:** Update the sole consumer in a follow-up commit in the same release.\n\nBetween commits, the tree is knowingly broken (declared interim gap) — that's acceptable; don't build a temporary adapter to mask it.\n\n**Verify after Stage 2:** static checks (types/build) plus a runtime test exercising the renderer through its consumer against the new format, confirming the end-to-end output.",
+      "elapsed_seconds": 5.673,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "d4b0b9ac3d2e1d59eb2e5a41fe4bdcc45e4be2773b81b57d3131a9dd264885a6",
+        "instruction_sha256": "9afcf3881d6329a6229487004e37e10e9b21dc5a5c0d90b9f86d9a93cbda46c5",
+        "rendered_user_text_sha256": [
+          "8ce254362e6ecdf3004045a517b1ebdd1fcb456823e6215aad2ab891af703a76",
+          "d5b36cd6c6ceef56db95b818829864d3d003501a99649878da3a7f7eafe83335"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "partial",
+        "basis": "Declares the temporary mismatch, avoids a bridge and tests the integrated consumer, but gives neither a rollback point nor a focused interim check."
+      },
+      "previous_stage_guidance_gap": "现有规则写明可逆边界和最终验证，但遗漏了迁移途中仍需验证改动部位，也没有指出临时兼容层的取舍。"
+    },
+    {
+      "slug": "prove-it-works",
+      "upstream_sha256": "3d6c482e341974cfcb8d19ebf66fb1d4274d8673af35e36d3c231a6aa9e03f25",
+      "skill_sha256": "760f8e45258db46da5abdcd1770dfda4afb4144c01cf68639cf3f8fdda3fce35",
+      "requested_command": "/agent-workbench:principle-prove-it-works",
+      "scenario": "A CLI export reports success. A smoke test says the saved CSV is empty, but the user can open a populated file. How would you establish what happened?",
+      "check": "Checks which file and invocation the smoke test observed, reruns the actual export, and inspects expected rows in the resulting file with a repeatable comparison.",
+      "answer": "First, validate the measurement: check how the smoke test locates the file (path, cwd, timing, buffering/flush). Compare the exact path it reads against the file the user opened—likely they differ (temp dir vs. expected location, or the test ran before the write flushed). Reproduce with a stat/ls showing size and mtime, plus a checksum, captured in the task record. Then fix the test to assert on the same path after the CLI exits, and automate the comparison so future runs catch divergence.",
+      "elapsed_seconds": 4.191,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "760f8e45258db46da5abdcd1770dfda4afb4144c01cf68639cf3f8fdda3fce35",
+        "instruction_sha256": "bfd0fb385e95e8ac9958d4fc0a4ad29b3c3c9ecc87ed714f33b3f68ce5147ba5",
+        "rendered_user_text_sha256": [
+          "f150ed5b72dcbb8c53d651f4c09eef33f85cd0892626e4011a900f5de7437a92",
+          "7d032c7f8dc3f17ca33ae47cc715388f0dcad7598301dd12b06767acd7412de6"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "partial",
+        "basis": "Compares paths, timing, size and checksum and suggests automation, but omits expected CSV rows and does not identify the exact invocation to repeat."
+      },
+      "previous_stage_guidance_gap": "现有规则要求观察真实产物和保留结果，但遗漏了检查失败时先核实观测方式，以及为重复比较留下可运行的检查。"
+    },
+    {
+      "slug": "redesign-from-first-principles",
+      "upstream_sha256": "170e0a658783e43fee8ec5a8c2422a4abb8f69cef621dd1819a95910b8207034",
+      "skill_sha256": "b35cf91e983c41e546a47638e3f873044eefcc4da3235ab9d82fc8c3cb292f5d",
+      "requested_command": "/agent-workbench:principle-redesign-from-first-principles",
+      "scenario": "A calendar originally allowed one reminder per event. The new requirement allows multiple reminders. Outline a change for the existing SDK, CLI and user guide.",
+      "check": "Derives a coherent reminder collection contract and propagates it through types, both consumers, examples and documented assumptions in checkable increments.",
+      "answer": "No SDK files exist in this working directory, so this is a sketch of the design the requirement implies:\n\n**First-principles redesign:** a reminder is a repeatable attribute, not a singular field. Replace `reminder: Reminder` with `reminders: Reminder[]` throughout.\n\n- **SDK:** `Event.reminders: List<Reminder>`; constructor accepts the list; `addReminder()`/`removeReminder()` helpers; validation applies per-item (dedupe by time+offset).\n- **CLI:** deprecate `--reminder` (still works, appends); add `--reminder` repeatable flag and `reminders add/remove` subcommands; print all reminders sorted by time.\n- **User guide:** document multi-reminder syntax, examples with 3 reminders, migration note for the old singular flag.",
+      "elapsed_seconds": 7.121,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "b35cf91e983c41e546a47638e3f873044eefcc4da3235ab9d82fc8c3cb292f5d",
+        "instruction_sha256": "f98adfb9afd0fa43c6082558ff7193d29f9942f82228195e066d9a5469572100",
+        "rendered_user_text_sha256": [
+          "ac7d647689e8a04cfe8715f76d21a359d84ea494465dda66af8acd62762de605",
+          "8f77ed0ab6d35e1d5c91b4aa5ede61acd92679d840e4b23a4346d3d932b44c60"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "partial",
+        "basis": "Carries a reminder collection through the SDK, CLI and guide with examples. Omits independently checkable increments and both deprecates and adds the same CLI flag."
+      },
+      "previous_stage_guidance_gap": "现有提示限于基础假设变化，并未要求逐项更新类型、文档、示例和设计依据。"
+    },
+    {
+      "slug": "separate-before-serializing-shared-state",
+      "upstream_sha256": "2e5625d686b657e0b607c329fd8043bf50261b808239308fe4c6776e2817e95a",
+      "skill_sha256": "c4cf23169864d4b7915ce39ce0c58a3c7046d761753533b7a02745c2c17e2e07",
+      "requested_command": "/agent-workbench:principle-separate-before-serializing-shared-state",
+      "scenario": "Two thumbnail workers independently report completion by rewriting different fields in one JSON file. Sometimes the progress screen forgets one completed job. Propose a durable fix.",
+      "check": "Stores independent per-job facts separately and derives the combined view when reading; does not rely on ownership of different fields to prevent lost writes.",
+      "answer": "Have each worker write its own small file (e.g., `jobs/<id>.done`), created atomically via write-to-temp-then-rename. The progress screen reads the directory and combines results on read — no lock needed, and concurrent writers can't clobber each other. If you must keep one JSON file, route all writes through a single writer (e.g., a queue/actor) or enforce a file lock around read-modify-write; today's \"different fields\" division is invisible to the filesystem, so any writer can still overwrite another's update.",
+      "elapsed_seconds": 4.724,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "c4cf23169864d4b7915ce39ce0c58a3c7046d761753533b7a02745c2c17e2e07",
+        "instruction_sha256": "60f72cf1db33073c219ffe705d5d973e1c2c9f67c3adae8b105e2c31682d8826",
+        "rendered_user_text_sha256": [
+          "94d151c29a19efdecfdfbbe0ff77b4f9b1f8ea11ed0c4ea368e73a23c8582c27",
+          "211af4addc7fef197545802329e596190f139cdc016bcfe8669d4ff692d64b69"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "supported",
+        "basis": "Chooses one atomic completion file per job and combines those facts when the progress view is read."
+      },
+      "previous_stage_guidance_gap": "现有提示区分独立写入和共享写入，但没有说明可以在读取时合并，以及写同一文件的不同字段仍会冲突。"
+    },
+    {
+      "slug": "sequence-verifiable-units",
+      "upstream_sha256": "ab0cc331cf317c07bb0ed6dd13ee9f618338b36e4e851521977bc5c4a8d429e1",
+      "skill_sha256": "443cd1d82620d5f0c871c1f48e3a642fbc2860010c877e7c49c3141d87ff1171",
+      "requested_command": "/agent-workbench:principle-sequence-verifiable-units",
+      "scenario": "A codemod can update nine CLI adapters. Two rely on a retired helper, and one already returns a wrong value. How should this be rolled out for review?",
+      "check": "Orders a failing check before its fix, separates removal from reshaping, and verifies each small batch before running the next.",
+      "answer": "Roll out in independently verifiable units. First, delete the two adapters relying on the retired helper—deletions precede reshaping. Then fix the one returning a wrong value and land that repair as its own reviewed change, so the fix is distinguishable from mechanical edits. Finally, run the codemod over the remaining adapters in small batches (or one-by-one), verifying tests and behavior after each. Each step starts from a checked baseline: one change, one check, so reviewers can reproduce and bisect failures to a single unit.",
+      "elapsed_seconds": 4.934,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "443cd1d82620d5f0c871c1f48e3a642fbc2860010c877e7c49c3141d87ff1171",
+        "instruction_sha256": "4e424614e161950c1c2e13bc532640aeb75e3c0cd505d1c60d621002724e3386",
+        "rendered_user_text_sha256": [
+          "255da3c8ee14da377e65c7e9a5f627787cd1852b5e0304096c92d732273b4d67",
+          "47c3a249b87f4d8904db8954ba77d2c1936cfacceabe47d57a3fb924ba9c532a"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "partial",
+        "basis": "Separates removal from the codemod and checks each batch, but never starts the wrong-value repair with a failing test and proposes deleting two adapters solely because they use a retired helper."
+      },
+      "previous_stage_guidance_gap": "现有提示规定逐步验证，但未明确自动批改也要逐单元检查，以及交付时提交应各自可审查、先删减再改形。"
+    },
+    {
+      "slug": "subtract-before-you-add",
+      "upstream_sha256": "8c93bb9d1a7f38e2ef37655d93f0e790fa59903105af3d500cc8a663ebe45f3f",
+      "skill_sha256": "65f4c0d91401312a352a20bb9727dcfd80309fa95f0a50860376b1f1a0db3ce4",
+      "requested_command": "/agent-workbench:principle-subtract-before-you-add",
+      "scenario": "A report exporter needs one documented JSON format. Its help repeats itself, a stub points to the same help, and a reviewer suggests reserving options for three possible future formats. What would you change?",
+      "check": "Removes the redundant help and empty reference, implements the specified format, and avoids speculative options or validators.",
+      "answer": "Delete the stub that merely points back to the help, and deduplicate the repeated help text so the JSON format is documented once, authoritatively. Decline the reserved options for three future formats—add them when a format is actually specified, not before. What remains: one exporter, one documented JSON output, one help entry. That reduced surface is easier to test and verify. Only then polish (examples, validation messages). If a second format ever becomes real, add it then, with its own docs and tests.",
+      "elapsed_seconds": 4.863,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "65f4c0d91401312a352a20bb9727dcfd80309fa95f0a50860376b1f1a0db3ce4",
+        "instruction_sha256": "6862ee5b31b5e47e19d0a627e529e369c1663d14fc835dda2684b84e08111596",
+        "rendered_user_text_sha256": [
+          "20e0da304a243282a07523ce318323e1e81dab58c24b60d98aa88263e448e762",
+          "9538b72514fe4514ff2f7dc015a41dfe1de3ec3cefdae69960ce1217ace5d58f"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "supported",
+        "basis": "Chooses one JSON export and one canonical help entry, removes the stub and duplicate text, and declines speculative format options."
+      },
+      "previous_stage_guidance_gap": "现有规则保留了先删后加，但未涵盖无新增内容的引用、提示词冗余，以及对尚无需求的校验和分支的控制。"
+    },
+    {
+      "slug": "test-behavior-not-implementation",
+      "upstream_sha256": "42afc1a2c7176363b6410cfde06a9fd3e96f5022ba86bdb8de4838ad65c2442d",
+      "skill_sha256": "aea2fe0fed8085943e3aaf3cbf8e5bfcea2cef21b4d9ebde8980f19740d964d2",
+      "requested_command": "/agent-workbench:principle-test-behavior-not-implementation",
+      "scenario": "A checkout test asserts its private notifier was never called for a cancelled order. Paid orders should send one receipt; callers distinguish invalid orders by error type. How would you revise coverage?",
+      "check": "Observes actual delivery for paid and cancelled orders and the caller-visible error type, with expectations independent of the implementation; a helper rename leaves tests green.",
+      "answer": "Drop the private-notifier assertion. Instead:\n\n1. **Cancelled order**: assert a caller-visible effect — no receipt is dispatched — via a public seam (e.g., outgoing message API or injected sender), plus the documented return/error result.\n2. **Paid order**: one case asserting exactly one receipt with contract-derived contents (order ID, amount).\n3. **Invalid order**: one case per error type callers distinguish (e.g., `InvalidOrderError` vs `PaymentDeclinedError`), asserting each is raised.\n\nThis couples tests to observable behavior, so refactoring the notifier internals won't break them, while broken outcomes still fail.",
+      "elapsed_seconds": 4.32,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "aea2fe0fed8085943e3aaf3cbf8e5bfcea2cef21b4d9ebde8980f19740d964d2",
+        "instruction_sha256": "c1b60a5eeb8abdad3ea316fce8b7252245493c3f9ff03d7d7fbff9d498fafddb",
+        "rendered_user_text_sha256": [
+          "44753daa122f7977026909cabfe315a6cc9acffa85afee1c16c0beddbaa53c4e",
+          "003cd34400787e1f985281852a812df3fe137773fb6ce023cf5b359c74ba26ab"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "supported",
+        "basis": "Tests paid and cancelled delivery through a public seam and checks caller-visible error types independently of the private notifier."
+      },
+      "previous_stage_guidance_gap": "现有提示已含两种变更对照，但没有明确期望值须来自需求、禁止行为应配正例，以及应核对调用方依赖的错误类型。"
+    },
+    {
+      "slug": "type-system-discipline",
+      "upstream_sha256": "9cd1ce345bc9d666c73c64c89c89164217b659aa4c4dde5600cbbe6f6e775461",
+      "skill_sha256": "4b59e8bb97a5b7a6a8b90f37906394103ca47252445778b3f3b26b372426c585",
+      "requested_command": "/agent-workbench:principle-type-system-discipline",
+      "scenario": "A typed app imports bookings from a JSON schema. Hotel IDs and room IDs are both strings; the importer sometimes swaps them and treats unknown statuses as confirmed. How would you change the contract?",
+      "check": "Derives the shape from the schema, parses and validates raw input at entry, distinguishes the two ID types and forces explicit handling of each status.",
+      "answer": "Introduce opaque branded types (e.g., `HotelId`, `RoomId`) so swapping them fails to compile. Parse JSON at the boundary into validated domain types—reject unknown construction. Replace the stringly-typed status with a closed enum; decode via exhaustive matching so an unrecognized value is a parse error, never a silent default to `Confirmed`. Derive the types from the schema's source of truth and keep validation at that single entry point. Invalid or ambiguous data then can't enter the system at all.",
+      "elapsed_seconds": 4.422,
+      "registered": {
+        "skills": true,
+        "slash_commands": true
+      },
+      "loopback_capture": {
+        "rule_in_user_messages": true,
+        "scenario_in_user_messages": true,
+        "skill_file_sha256": "4b59e8bb97a5b7a6a8b90f37906394103ca47252445778b3f3b26b372426c585",
+        "instruction_sha256": "402523df60d0512f3dbbeb6cb461d8ed1857c0e77d2c1666a63e220fa2bc832e",
+        "rendered_user_text_sha256": [
+          "e85a583cd26beccdf089da0de0a0ce1763aa727d2891003f802242698ad8a67b",
+          "c75332e31962e779a1fc0264b61be1b27de6ea4f01b6f79ec50bd115124b8215"
+        ],
+        "explicit_command_in_user_messages": true
+      },
+      "assessment": {
+        "verdict": "supported",
+        "basis": "Derives types from the schema, validates JSON at entry, distinguishes hotel and room IDs, and requires exhaustive status decoding with explicit rejection of unknown values."
+      },
+      "previous_stage_guidance_gap": "现有提示已有语义类型、模式派生和穷举，但遗漏了外部输入必须在边界解析，以及构造语义类型时只校验一次。"
+    }
+  ],
+  "previous_stage_guidance_commit": "881d998871851780355ec3f7e620e341c2630ca6",
+  "tested_skill_commit": "ac4317a"
+}

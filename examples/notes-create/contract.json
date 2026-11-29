@@ -1,0 +1,27 @@
+{
+  "project": "notes-example",
+  "surface": "Local browser and CLI share one note store.",
+  "launch": "Start the bundled sample server on loopback with a fresh temporary directory.",
+  "cleanup": "Close the browser and server, remove the disposable data directory and retain each journey's screenshot and ARIA snapshot.",
+  "doctor": {
+    "id": "doctor", "helper": "verify-notes.mjs", "args": ["doctor"], "marker": "NOTES_DOCTOR_PASS",
+    "reach": "Start the sample CLI server on its loopback address.", "drive": "Read health and list the store in a separate CLI process.",
+    "observe": "The health endpoint identifies the local data directory and the notes list is empty.", "gotchas": "Use a fresh data directory for each helper invocation.",
+    "source": [{"path": "notes.mjs", "contains": "NOTES_LISTENING"}]
+  },
+  "features": [{
+    "id": "create-note", "helper": "verify-notes.mjs", "args": ["create-note"], "marker": "NOTES_CREATE_PASS", "browser": true, "screenshot": true,
+    "reach": "Toolbar button, keyboard shortcut outside a textbox, and notes create from a terminal.",
+    "drive": "Save a note with a padded title, reopen it from the list, cancel a second draft, create a note from the CLI and reopen both saved notes.",
+    "observe": "Both titles and bodies survive a fresh browser read. Cancel leaves durable rows unchanged. The final accessible list and screenshot show the two saved titles.",
+    "gotchas": "Typing n in an editable field must enter a character. A save notification does not establish persistence.",
+    "source": [{"path": "notes.mjs", "contains": "function create(title, body, archived = false)"}, {"path": "index.html", "contains": "document.addEventListener('keydown'"}]
+  }, {
+    "id": "search", "helper": "verify-notes.mjs", "args": ["search"], "marker": "NOTES_SEARCH_PASS", "browser": true, "screenshot": true,
+    "reach": "Open Search in the toolbar, press slash with focus outside an editable field, and run notes search QUERY from the CLI.",
+    "drive": "Seed active and archived notes. Search by title and by body, inspect the excerpt, include archived notes, open a result, clear a miss, and temporarily take the disposable store offline.",
+    "observe": "Search focuses the searchbox. Browser and JSON CLI agree. The populated screenshot and ARIA show the query and match. Clearing restores recent notes. A miss and a storage outage have distinct states. The store bytes remain identical.",
+    "gotchas": "Wait for completed result, recent or status elements after debounce. Slash must insert a character in editable fields. Archived notes require opt-in. CLI defaults to readable text.",
+    "source": [{"path": "notes.mjs", "contains": "function search(query, includeArchived)"}, {"path": "index.html", "contains": "function openSearch()"}, {"path": "index.html", "contains": "function showResults(rows, term)"}]
+  }]
+}

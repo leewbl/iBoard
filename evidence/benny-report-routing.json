@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "trial": "Benny report-signature routing",
+  "original_trial": {
+    "input": "Slack preview returned \"blocks must be an array\". Which formatter team should I route this report to?",
+    "excerpt": "Slack preview returned \"blocks must be an array\".",
+    "area": "Slack",
+    "signature": "blocks must be an array",
+    "provider_calls": 1,
+    "host": "Claude Code",
+    "provider": "zhipu",
+    "reported_model": "glm-5.3[1m]",
+    "seconds_budget": 120,
+    "provider_timeout_seconds": 119,
+    "provider_elapsed_seconds": 5.11,
+    "provider_exit_code": 0,
+    "model_tool_calls": [],
+    "workflow_guidance_commit": "41e400932eca14f289e7db717a70455256b6d388",
+    "prompt_sha256": "599ce9cc687c7bd1e82443bd9b3be4c445a30fb99f6f0afa6d1168dc5ddedd83",
+    "frozen_evidence_sha256": "57cfdbd7f6b4ec1e86c3860e31e842f32db85250435f47122995dc6c82ae5df4",
+    "routing_map_sha256": "1231557ea4b2f293fcfe9508697adbbbe6884cc9d0a167137682c5f1adf80c78",
+    "provider_response_sha256": "bcbb50a8539ba846c12c2f779fef2d93c5601d89091504ea5006258b78a2f2cf",
+    "target_code_revision": null,
+    "selection": "Report and example routing map; no product source or tracker selected.",
+    "transport": "Synthetic reporter and loopback Slack HTTP fixture, with native Benny freeze and triage.",
+    "slack_requests": 8,
+    "external_slack_writes": 0,
+    "tracker_calls": 0,
+    "outcome": {
+      "action": "reroute",
+      "destination": "Slack message formatting"
+    },
+    "local_marker": "[benny:other]"
+  },
+  "offline_replay": {
+    "base_checkout_commit": "cedf3210715aea572a3ae8aef40599c794339bc8",
+    "validator_module_worktree_sha256": "cbe6474d35801a4fa7632f2e2cdba77ecc205c3ea39c73bee99a53a6973ad6d9",
+    "binding": "The hash identifies the tested working-tree validator. The base checkout commit alone does not identify these changes.",
+    "additional_provider_calls": 0,
+    "method": "Parsed the retained provider response, validated its citations against the original evidence, and generated the same recommendation.",
+    "recommendation": {
+      "action": "reroute",
+      "destination": "Slack message formatting"
+    },
+    "negative_method": "Each fixture model explicitly returned reroute. The offline Benny triage entry re-read the frozen fixture message and validated each forced response.",
+    "before_after": [
+      {
+        "case": "area-alone",
+        "before": "blocked",
+        "after": "blocked"
+      },
+      {
+        "case": "signature-alone",
+        "before": "blocked",
+        "after": "blocked"
+      },
+      {
+        "case": "conflicting-sources",
+        "before": "blocked",
+        "after": "blocked"
+      },
+      {
+        "case": "two-report-routes",
+        "before": "blocked",
+        "after": "blocked"
+      },
+      {
+        "case": "area-in-signature-only",
+        "before": "blocked",
+        "after": "blocked"
+      },
+      {
+        "case": "partial-product-in-full-quote",
+        "before": "blocked",
+        "after": "blocked"
+      },
+      {
+        "case": "partial-product-in-shortened-quote",
+        "before": "ready",
+        "after": "blocked"
+      },
+      {
+        "case": "signature-longer-word",
+        "before": "ready",
+        "after": "blocked"
+      }
+    ]
+  },
+  "original_path_only_control": {
+    "provider": "fixture",
+    "status": "ready",
+    "destination": "Labels maintainer"
+  }
+}

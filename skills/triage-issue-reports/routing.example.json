@@ -1,0 +1,14 @@
+[
+  {
+    "area": "Slack",
+    "path": "extensions/slack/src/blocks-input.ts",
+    "error_signatures": ["blocks must be an array", "blocks must contain at least one block"],
+    "destination": "Slack message formatting"
+  },
+  {
+    "area": "Discord",
+    "path": "extensions/discord/src/send.messages.ts",
+    "error_signatures": ["Unexpected Discord response for message search: expected object."],
+    "destination": "Discord message search"
+  }
+]

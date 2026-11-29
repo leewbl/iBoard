@@ -1,0 +1,10 @@
+{
+  "model_workspace_removed": true,
+  "ephemeral_cli_launcher_removed": true,
+  "retained": {
+    "migrate.mjs": "738b788f0cc8adb38032a09f1bb7b69e8c8967a87cd4286f2dc7e10671cc9b1c",
+    "sample.after.json": "def4318945c5b05e0f2fb522217b6ac472b338ce27b45cdf0740c8eed5ad1538",
+    "sample.json": "f8db1b85e5c6a797bd99fc93ec10ae7fa91d1e4f5bccc751766769cf149ba9a3"
+  },
+  "verified_sha256": "df1afd4c32dff23648b0890ac142fc2035721e7a7bedd785266e1fdb565d487f"
+}

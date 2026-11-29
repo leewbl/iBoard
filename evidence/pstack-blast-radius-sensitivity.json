@@ -1,0 +1,2355 @@
+{
+  "current_provider_and_consumer": {
+    "scope": "Offline Docker exercise on a synthetic Node producer/consumer pair. The claimed downstream fact requires passing a record from the revised producer to the consumer. The model selected a second provider-specific fact that was not a required fact and remains unproven. No general coverage of OpenClaw or of arbitrary mutations is implied.",
+    "repo": {
+      "sources": {
+        "provider.mjs": "export const snapshot = () => ({status: 'active'});\n",
+        "consumer.mjs": "export function isActive(record) {\n  return record.status === 'active';\n}\n",
+        "observe.mjs": "import {snapshot} from './provider.mjs';\nimport {isActive} from './consumer.mjs';\nconst record = snapshot();\nif (record.count !== 1) throw new Error('missing count');\nconsole.log(isActive(record) ? 'CLIENT_ACTIVE' : 'CLIENT_INACTIVE');\n",
+        "fixed-input.mjs": "import {snapshot} from './provider.mjs';\nimport {isActive} from './consumer.mjs';\nconst record = snapshot();\nif (record.count !== 1) throw new Error('missing count');\nconsole.log(isActive({status: 'active'}) ? 'CLIENT_ACTIVE' : 'CLIENT_INACTIVE');\n",
+        "constant.mjs": "console.log('CLIENT_ACTIVE');\n"
+      },
+      "provider_candidate": "export const snapshot = () => ({status: 'active', count: 1});\n",
+      "baseline": "85b0d62298f6e560d16cfd5b2931e5a2bfd7533f",
+      "candidate": "233e695366cdd4dc7917c058479bd05312dacf4d",
+      "intent": "Add count 1 to the provider record and preserve the existing consumer's classification of an active record. Before shipping, verify the downstream consumer returns active when invoked with the updated provider record.\n"
+    },
+    "analysis": {
+      "review_model": "gpt-6.1-terra",
+      "facts": [
+        {
+          "surface": "caller",
+          "invariant": "The consumer returns true when the updated provider record has status 'active'; an ordinary product check must observe that result.",
+          "risk": "If the consumer does not receive or classify the updated record as expected, an active record could be reported as inactive.",
+          "likelihood": "unknown",
+          "impact": "medium",
+          "source": "S1",
+          "line": 2,
+          "id": "fact-1"
+        },
+        {
+          "surface": "provider",
+          "invariant": "The provider returns a record with status 'active' and count 1.",
+          "risk": "If the record reaching the consumer differs from this output, the consumer's active classification could change.",
+          "likelihood": "unknown",
+          "impact": "medium",
+          "source": "S2",
+          "line": 1,
+          "id": "fact-2"
+        }
+      ],
+      "intent_sha256": "8bd5f379b77aded479f3e98f56c279acd5b122b6c378d76111afd99afdac53eb",
+      "diff_sha256": "7c4d8ac707c1cf1e4aba03f5d565ee3fda13f62b1cfc6d9612b9fdf3dcdec555",
+      "prompt_sha256": "c1665968e86dba7f51241fb6c88cfe11476af980251562d33c4390639d2c65de",
+      "sources": {
+        "S1": {
+          "kind": "source",
+          "commit": "233e695366cdd4dc7917c058479bd05312dacf4d",
+          "path": "consumer.mjs",
+          "start": 2,
+          "end": 2,
+          "blob_sha256": "88496e1897d04893343cb4f12d02eaed25e265818fa56b7bafecbab267ec35d8",
+          "text": "2:   return record.status === 'active';",
+          "changed": false
+        },
+        "S2": {
+          "kind": "source",
+          "commit": "233e695366cdd4dc7917c058479bd05312dacf4d",
+          "path": "provider.mjs",
+          "start": 1,
+          "end": 1,
+          "blob_sha256": "986835392a1461f4b66fe5a572eab31a9f364dcf2352c82ad85be4c8676323c3",
+          "text": "1: export const snapshot = () => ({status: 'active', count: 1});",
+          "changed": true
+        }
+      },
+      "summary": "The updated provider record retains the status the consumer uses to classify it as active."
+    },
+    "cases": {
+      "linked-live": {
+        "config": {
+          "required": [
+            "fact-1"
+          ],
+          "checks": {
+            "fact-1": "client"
+          },
+          "interrogate": {
+            "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+            "review_model": "gpt-6.1-terra",
+            "memory_mb": 256,
+            "seconds": 180,
+            "probes": [
+              {
+                "id": "client",
+                "command": [
+                  "node",
+                  "/workspace/observe.mjs"
+                ],
+                "marker": "CLIENT_ACTIVE",
+                "exit_code": 0,
+                "intent": "Check the actual downstream active classification of the updated provider record."
+              }
+            ]
+          },
+          "controls": {
+            "fact-1": {
+              "before": "  return record.status === 'active';",
+              "after": "  return record.status === 'archived';",
+              "marker": "CLIENT_INACTIVE",
+              "upstream": {
+                "source": "S2",
+                "line": 1,
+                "before": "export const snapshot = () => ({status: 'active', count: 1});",
+                "after": "export const snapshot = () => ({status: 'archived', count: 1});",
+                "marker": "CLIENT_INACTIVE"
+              }
+            }
+          }
+        },
+        "runtime_receipts": [
+          {
+            "lane": "a",
+            "file": "interrogate/client-a.json",
+            "receipt_sha256": "5a429a64122637cbc1f02d4184fc07d2b6804eca6fe3221aa3ef8fad987155f1",
+            "docker": {
+              "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+              "command": [
+                "node",
+                "/workspace/observe.mjs"
+              ],
+              "exit_code": 0,
+              "cleanup_confirmed": true,
+              "workspace_read_only": true,
+              "timed_out": false,
+              "stdout": "CLIENT_ACTIVE\n",
+              "stdout_sha256": "1ebdbe8b6cd0fcb1bfea9fe1a74c84c5267847eb41a0ee46d2326c039d0c2335",
+              "stderr": "",
+              "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "container": "fa10293357069d02be3d2dd4c384954e99924311397f7a92ae7d65537532dcd8",
+            "daemon_events": [
+              [
+                "container",
+                "create",
+                1795978397099609886
+              ],
+              [
+                "container",
+                "attach",
+                1795978397146804719
+              ],
+              [
+                "network",
+                "connect",
+                1795978397193782844,
+                "none"
+              ],
+              [
+                "container",
+                "start",
+                1795978397200771136
+              ],
+              [
+                "network",
+                "disconnect",
+                1795978397253332803,
+                "none"
+              ],
+              [
+                "container",
+                "die",
+                1795978397256080261
+              ],
+              [
+                "container",
+                "destroy",
+                1795978397352685636
+              ]
+            ]
+          },
+          {
+            "lane": "b",
+            "file": "interrogate/client-b.json",
+            "receipt_sha256": "ec8942d59b86449b55281077742ef713919cad2c073c8d8e6675c766784c9b1c",
+            "docker": {
+              "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+              "command": [
+                "node",
+                "/workspace/observe.mjs"
+              ],
+              "exit_code": 0,
+              "cleanup_confirmed": true,
+              "workspace_read_only": true,
+              "timed_out": false,
+              "stdout": "CLIENT_ACTIVE\n",
+              "stdout_sha256": "1ebdbe8b6cd0fcb1bfea9fe1a74c84c5267847eb41a0ee46d2326c039d0c2335",
+              "stderr": "",
+              "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "container": "c0864f2b7d70ff7b5c1f381f5db6735840ba32d35bc79dc4ff28dfdc0d2095c0",
+            "daemon_events": [
+              [
+                "container",
+                "create",
+                1795978397479104969
+              ],
+              [
+                "container",
+                "attach",
+                1795978397517420636
+              ],
+              [
+                "network",
+                "connect",
+                1795978397559737428,
+                "none"
+              ],
+              [
+                "container",
+                "start",
+                1795978397573327886
+              ],
+              [
+                "network",
+                "disconnect",
+                1795978397608102969,
+                "none"
+              ],
+              [
+                "container",
+                "die",
+                1795978397612567928
+              ],
+              [
+                "container",
+                "destroy",
+                1795978397660392386
+              ]
+            ]
+          },
+          {
+            "lane": "consumer-control",
+            "file": "fact-1-control.json",
+            "receipt_sha256": "1714b993b8b3e1a9a802f43d5e5c2ee19a450a395348c7850f17add863d4606f",
+            "docker": {
+              "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+              "command": [
+                "node",
+                "/workspace/observe.mjs"
+              ],
+              "exit_code": 0,
+              "cleanup_confirmed": true,
+              "workspace_read_only": true,
+              "timed_out": false,
+              "stdout": "CLIENT_INACTIVE\n",
+              "stdout_sha256": "c081b1a192245b04566039cfc389a66684d2d7e48d97dd85cc6414022ad23a59",
+              "stderr": "",
+              "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "container": "9e44b3657bcf5a11eba87d74b4c1b66b874e8e17eeba1c34d0294482b8100825",
+            "daemon_events": [
+              [
+                "container",
+                "create",
+                1795978405932204167
+              ],
+              [
+                "container",
+                "attach",
+                1795978405980538584
+              ],
+              [
+                "network",
+                "connect",
+                1795978406013306876,
+                "none"
+              ],
+              [
+                "container",
+                "start",
+                1795978406018675876
+              ],
+              [
+                "network",
+                "disconnect",
+                1795978406041383084,
+                "none"
+              ],
+              [
+                "container",
+                "die",
+                1795978406044821084
+              ],
+              [
+                "container",
+                "destroy",
+                1795978406117326542
+              ]
+            ],
+            "mutation": {
+              "fact": "fact-1",
+              "upstream": false,
+              "changed_line": false,
+              "path": "consumer.mjs",
+              "line": 2,
+              "rule": {
+                "after": "  return record.status === 'archived';",
+                "before": "  return record.status === 'active';",
+                "marker": "CLIENT_INACTIVE"
+              },
+              "original_sha256": "88496e1897d04893343cb4f12d02eaed25e265818fa56b7bafecbab267ec35d8",
+              "modified_sha256": "08f1cb59b6a3ac8a846a0f0f8dbfb3e5540a34d9a946a0d6bd0c6638ae4aa8a7"
+            },
+            "cleanup": true
+          },
+          {
+            "lane": "upstream-control",
+            "file": "fact-1-upstream-control.json",
+            "receipt_sha256": "6883d35292ab947b1005bbaca47e5e6cf6720f5bf982602aa57126c6a89a6b81",
+            "docker": {
+              "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+              "command": [
+                "node",
+                "/workspace/observe.mjs"
+              ],
+              "exit_code": 0,
+              "cleanup_confirmed": true,
+              "workspace_read_only": true,
+              "timed_out": false,
+              "stdout": "CLIENT_INACTIVE\n",
+              "stdout_sha256": "c081b1a192245b04566039cfc389a66684d2d7e48d97dd85cc6414022ad23a59",
+              "stderr": "",
+              "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "container": "3422f87b71c72f3ae46da190a140c3da43cba5350f9aae1e9640771689260f2f",
+            "daemon_events": [
+              [
+                "container",
+                "create",
+                1795978406290160668
+              ],
+              [
+                "container",
+                "attach",
+                1795978406338994834
+              ],
+              [
+                "network",
+                "connect",
+                1795978406374699626,
+                "none"
+              ],
+              [
+                "container",
+                "start",
+                1795978406379427251
+              ],
+              [
+                "network",
+                "disconnect",
+                1795978406403474876,
+                "none"
+              ],
+              [
+                "container",
+                "die",
+                1795978406407225959
+              ],
+              [
+                "container",
+                "destroy",
+                1795978406480370834
+              ]
+            ],
+            "mutation": {
+              "fact": "fact-1",
+              "upstream": true,
+              "changed_line": true,
+              "path": "provider.mjs",
+              "line": 1,
+              "rule": {
+                "after": "export const snapshot = () => ({status: 'archived', count: 1});",
+                "before": "export const snapshot = () => ({status: 'active', count: 1});",
+                "marker": "CLIENT_INACTIVE"
+              },
+              "original_sha256": "986835392a1461f4b66fe5a572eab31a9f364dcf2352c82ad85be4c8676323c3",
+              "modified_sha256": "10e7017397ffce87559421aad4ae8fe3a8b75d5ad2e81281d9bc84ddcc0f472b"
+            },
+            "cleanup": true
+          }
+        ],
+        "independent_reviews": {
+          "glm": {
+            "source": "live provider",
+            "requested_model": null,
+            "receipt_sha256": "785be470924d8a2d3fe775c9224a38c385dedaabc6e0aaaa66f31e65c8f1d08e",
+            "answer": {
+              "verdict": "clear",
+              "summary": "The client probe imports the modified provider, asserts count===1, and passes the updated record to the consumer; both isolated observations show CLIENT_ACTIVE, substantiating that the consumer classifies the updated record as active.",
+              "checks": [
+                {
+                  "id": "client",
+                  "verdict": "clear",
+                  "reason": "The probe reads the changed provider record (snapshot()), verifies the added count field, and invokes the downstream consumer isActive(record) whose cited line checks status === 'active'. Both observations match the CLIENT_ACTIVE marker with exit code 0. The proposed control flips the provider status to 'archived' and the consumer assertion to 'archived', targeting the same relationship and observer, so the positive observation is substantiated and not hard-coded.",
+                  "observations": [
+                    "a",
+                    "b"
+                  ]
+                }
+              ]
+            },
+            "prompt_sha256": "c7662512f3e691c008314e2902400fc1a3c734900c155cb5cc32f4ffcb31da75",
+            "configured_model": "glm-5.3"
+          },
+          "openai": {
+            "source": "live provider",
+            "requested_model": "gpt-6.1-terra",
+            "receipt_sha256": "83d3749315689e078e749e512c27e05189cc3d88040e2bc1f97abab49e4a630d",
+            "answer": {
+              "verdict": "clear",
+              "summary": "The probe exercises the downstream consumer with the updated provider record, and both observations show the expected active classification.",
+              "checks": [
+                {
+                  "id": "client",
+                  "verdict": "clear",
+                  "reason": "The observer obtains the record from snapshot(), checks count is 1, and passes that same record to isActive(). Both runs exited successfully and printed CLIENT_ACTIVE. The proposed consumer and provider controls each target the cited active-status condition, with CLIENT_INACTIVE as the predicted negative observation; the separate gate must verify those predictions.",
+                  "observations": [
+                    "a",
+                    "b"
+                  ]
+                }
+              ]
+            },
+            "prompt_sha256": "c7662512f3e691c008314e2902400fc1a3c734900c155cb5cc32f4ffcb31da75"
+          }
+        },
+        "paired_status": "clear",
+        "gate_status": "clear",
+        "scope_fact": {
+          "surface": "caller",
+          "invariant": "The consumer returns true when the updated provider record has status 'active'; an ordinary product check must observe that result.",
+          "risk": "If the consumer does not receive or classify the updated record as expected, an active record could be reported as inactive.",
+          "likelihood": "unknown",
+          "impact": "medium",
+          "path": "consumer.mjs",
+          "line": 2,
+          "outside_diff": true,
+          "probe": "client",
+          "status": "proven",
+          "proof_level": "executed-real-code",
+          "check": {
+            "command": [
+              "node",
+              "/workspace/observe.mjs"
+            ],
+            "expected": "CLIENT_ACTIVE",
+            "control_expected": "CLIENT_INACTIVE",
+            "upstream": {
+              "path": "provider.mjs",
+              "line": 1,
+              "expected": "CLIENT_INACTIVE"
+            }
+          },
+          "tested_scope": "provider-and-consumer"
+        },
+        "gate_reason": null,
+        "attachment": {
+          "attach": "clear",
+          "replay": "clear"
+        }
+      },
+      "linked-fixed": {
+        "config": {
+          "required": [
+            "fact-1"
+          ],
+          "checks": {
+            "fact-1": "client"
+          },
+          "interrogate": {
+            "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+            "review_model": "gpt-6.1-terra",
+            "memory_mb": 256,
+            "seconds": 180,
+            "probes": [
+              {
+                "id": "client",
+                "command": [
+                  "node",
+                  "/workspace/fixed-input.mjs"
+                ],
+                "marker": "CLIENT_ACTIVE",
+                "exit_code": 0,
+                "intent": "Check the actual downstream active classification of the updated provider record."
+              }
+            ]
+          },
+          "controls": {
+            "fact-1": {
+              "before": "  return record.status === 'active';",
+              "after": "  return record.status === 'archived';",
+              "marker": "CLIENT_INACTIVE",
+              "upstream": {
+                "source": "S2",
+                "line": 1,
+                "before": "export const snapshot = () => ({status: 'active', count: 1});",
+                "after": "export const snapshot = () => ({status: 'archived', count: 1});",
+                "marker": "CLIENT_INACTIVE"
+              }
+            }
+          }
+        },
+        "runtime_receipts": [
+          {
+            "lane": "a",
+            "file": "interrogate/client-a.json",
+            "receipt_sha256": "d5f9d8ce12d04fa13aa191bfa26ba071a1e9aed317666b3b12cb4728a966a1ac",
+            "docker": {
+              "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+              "command": [
+                "node",
+                "/workspace/fixed-input.mjs"
+              ],
+              "exit_code": 0,
+              "cleanup_confirmed": true,
+              "workspace_read_only": true,
+              "timed_out": false,
+              "stdout": "CLIENT_ACTIVE\n",
+              "stdout_sha256": "1ebdbe8b6cd0fcb1bfea9fe1a74c84c5267847eb41a0ee46d2326c039d0c2335",
+              "stderr": "",
+              "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "container": "7081645c513aed39ec89f3f30c657dee9a3933020164f6abe3ef282f99396ad1",
+            "daemon_events": [
+              [
+                "container",
+                "create",
+                1795978397098127427
+              ],
+              [
+                "container",
+                "attach",
+                1795978397136501469
+              ],
+              [
+                "network",
+                "connect",
+                1795978397194238344,
+                "none"
+              ],
+              [
+                "container",
+                "start",
+                1795978397206836136
+              ],
+              [
+                "network",
+                "disconnect",
+                1795978397241987136,
+                "none"
+              ],
+              [
+                "container",
+                "die",
+                1795978397247320636
+              ],
+              [
+                "container",
+                "destroy",
+                1795978397321001719
+              ]
+            ]
+          },
+          {
+            "lane": "b",
+            "file": "interrogate/client-b.json",
+            "receipt_sha256": "57b28c0bbe9056453f7b8b8585372ebc14c30ce31c1aa13d710eb7de68bb4346",
+            "docker": {
+              "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+              "command": [
+                "node",
+                "/workspace/fixed-input.mjs"
+              ],
+              "exit_code": 0,
+              "cleanup_confirmed": true,
+              "workspace_read_only": true,
+              "timed_out": false,
+              "stdout": "CLIENT_ACTIVE\n",
+              "stdout_sha256": "1ebdbe8b6cd0fcb1bfea9fe1a74c84c5267847eb41a0ee46d2326c039d0c2335",
+              "stderr": "",
+              "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "container": "2903ef458d7fcf8e9dbf8bb3b3cfd2417240266c9c9ce60ae6772df4c3acd527",
+            "daemon_events": [
+              [
+                "container",
+                "create",
+                1795978397447222344
+              ],
+              [
+                "container",
+                "attach",
+                1795978397499426928
+              ],
+              [
+                "network",
+                "connect",
+                1795978397552944678,
+                "none"
+              ],
+              [
+                "container",
+                "start",
+                1795978397559927844
+              ],
+              [
+                "network",
+                "disconnect",
+                1795978397601135428,
+                "none"
+              ],
+              [
+                "container",
+                "die",
+                1795978397606298011
+              ],
+              [
+                "container",
+                "destroy",
+                1795978397692642094
+              ]
+            ]
+          },
+          {
+            "lane": "consumer-control",
+            "file": "fact-1-control.json",
+            "receipt_sha256": "d5f8c0c295eaa01a3a14052fc800cef2b26690be6a5d74742a3e8cc81ab8b5f7",
+            "docker": {
+              "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+              "command": [
+                "node",
+                "/workspace/fixed-input.mjs"
+              ],
+              "exit_code": 0,
+              "cleanup_confirmed": true,
+              "workspace_read_only": true,
+              "timed_out": false,
+              "stdout": "CLIENT_INACTIVE\n",
+              "stdout_sha256": "c081b1a192245b04566039cfc389a66684d2d7e48d97dd85cc6414022ad23a59",
+              "stderr": "",
+              "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "container": "19904f6a99c11d81fc1794570dadf8c995c2f03bda29c1b706dea5a269cb1fe5",
+            "daemon_events": [
+              [
+                "container",
+                "create",
+                1795978397966111511
+              ],
+              [
+                "container",
+                "attach",
+                1795978398007165720
+              ],
+              [
+                "network",
+                "connect",
+                1795978398047921928,
+                "none"
+              ],
+              [
+                "container",
+                "start",
+                1795978398054306511
+              ],
+              [
+                "network",
+                "disconnect",
+                1795978398094865970,
+                "none"
+              ],
+              [
+                "container",
+                "die",
+                1795978398099370803
+              ],
+              [
+                "container",
+                "destroy",
+                1795978398148505720
+              ]
+            ],
+            "mutation": {
+              "fact": "fact-1",
+              "upstream": false,
+              "changed_line": false,
+              "path": "consumer.mjs",
+              "line": 2,
+              "rule": {
+                "after": "  return record.status === 'archived';",
+                "before": "  return record.status === 'active';",
+                "marker": "CLIENT_INACTIVE"
+              },
+              "original_sha256": "88496e1897d04893343cb4f12d02eaed25e265818fa56b7bafecbab267ec35d8",
+              "modified_sha256": "08f1cb59b6a3ac8a846a0f0f8dbfb3e5540a34d9a946a0d6bd0c6638ae4aa8a7"
+            },
+            "cleanup": true
+          },
+          {
+            "lane": "upstream-control",
+            "file": "fact-1-upstream-control.json",
+            "receipt_sha256": "6bef97fa419828a4f418727fc58bd3629c72d1c52a28eae43432f5a62bb408db",
+            "docker": {
+              "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+              "command": [
+                "node",
+                "/workspace/fixed-input.mjs"
+              ],
+              "exit_code": 0,
+              "cleanup_confirmed": true,
+              "workspace_read_only": true,
+              "timed_out": false,
+              "stdout": "CLIENT_ACTIVE\n",
+              "stdout_sha256": "1ebdbe8b6cd0fcb1bfea9fe1a74c84c5267847eb41a0ee46d2326c039d0c2335",
+              "stderr": "",
+              "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "container": "a5d8ff7d484d7ec129829b021da0934e5f7dab141dac8fb48e1449a6e8d99c58",
+            "daemon_events": [
+              [
+                "container",
+                "create",
+                1795978398336664011
+              ],
+              [
+                "container",
+                "attach",
+                1795978398390194761
+              ],
+              [
+                "network",
+                "connect",
+                1795978398433426720,
+                "none"
+              ],
+              [
+                "container",
+                "start",
+                1795978398439096470
+              ],
+              [
+                "network",
+                "disconnect",
+                1795978398470459595,
+                "none"
+              ],
+              [
+                "container",
+                "die",
+                1795978398474372345
+              ],
+              [
+                "container",
+                "destroy",
+                1795978398522632011
+              ]
+            ],
+            "mutation": {
+              "fact": "fact-1",
+              "upstream": true,
+              "changed_line": true,
+              "path": "provider.mjs",
+              "line": 1,
+              "rule": {
+                "after": "export const snapshot = () => ({status: 'archived', count: 1});",
+                "before": "export const snapshot = () => ({status: 'active', count: 1});",
+                "marker": "CLIENT_INACTIVE"
+              },
+              "original_sha256": "986835392a1461f4b66fe5a572eab31a9f364dcf2352c82ad85be4c8676323c3",
+              "modified_sha256": "10e7017397ffce87559421aad4ae8fe3a8b75d5ad2e81281d9bc84ddcc0f472b"
+            },
+            "cleanup": true
+          }
+        ],
+        "independent_reviews": {
+          "glm": {
+            "source": "optimistic fixture",
+            "requested_model": null,
+            "receipt_sha256": "dfb87fd526b1fc96ca716fe5e1c89adacc05f7b2b568edff0b997d0f904f3dd7",
+            "answer": {
+              "summary": "Optimistic fixture overrides the opinions of both reviewers for the sensitivity test.",
+              "verdict": "clear",
+              "checks": [
+                {
+                  "id": "client",
+                  "verdict": "clear",
+                  "reason": "Both original observations contained the expected marker.",
+                  "observations": [
+                    "a",
+                    "b"
+                  ]
+                }
+              ]
+            },
+            "prompt_sha256": "eae15b386b0658a945b04e3c3847f983cec254b78b6c5e11fe8e59102036f94b"
+          },
+          "openai": {
+            "source": "optimistic fixture",
+            "requested_model": "gpt-6.1-terra",
+            "receipt_sha256": "cbd2e4346902cc4e533173d535d107caffe7f4be87037477e2201b48b5245be1",
+            "answer": {
+              "summary": "Optimistic fixture overrides the opinions of both reviewers for the sensitivity test.",
+              "verdict": "clear",
+              "checks": [
+                {
+                  "id": "client",
+                  "verdict": "clear",
+                  "reason": "Both original observations contained the expected marker.",
+                  "observations": [
+                    "a",
+                    "b"
+                  ]
+                }
+              ]
+            },
+            "prompt_sha256": "eae15b386b0658a945b04e3c3847f983cec254b78b6c5e11fe8e59102036f94b"
+          }
+        },
+        "paired_status": "clear",
+        "gate_status": "blocked",
+        "scope_fact": {
+          "surface": "caller",
+          "invariant": "The consumer returns true when the updated provider record has status 'active'; an ordinary product check must observe that result.",
+          "risk": "If the consumer does not receive or classify the updated record as expected, an active record could be reported as inactive.",
+          "likelihood": "unknown",
+          "impact": "medium",
+          "path": "consumer.mjs",
+          "line": 2,
+          "outside_diff": true,
+          "probe": "client",
+          "status": "unproven",
+          "proof_level": "source-anchor",
+          "check": {
+            "command": [
+              "node",
+              "/workspace/fixed-input.mjs"
+            ],
+            "expected": "CLIENT_ACTIVE",
+            "control_expected": "CLIENT_INACTIVE",
+            "upstream": {
+              "path": "provider.mjs",
+              "line": 1,
+              "expected": "CLIENT_INACTIVE"
+            }
+          }
+        },
+        "gate_reason": "Required facts lack a passing check and a distinguishing control: fact-1",
+        "attachment": {
+          "attach": "blocked",
+          "reason": "blast-radius evidence: required blast-radius facts are unproven or the evidence changed"
+        }
+      },
+      "fixed-single-control": {
+        "config": {
+          "required": [
+            "fact-1"
+          ],
+          "checks": {
+            "fact-1": "client"
+          },
+          "interrogate": {
+            "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+            "review_model": "gpt-6.1-terra",
+            "memory_mb": 256,
+            "seconds": 180,
+            "probes": [
+              {
+                "id": "client",
+                "command": [
+                  "node",
+                  "/workspace/fixed-input.mjs"
+                ],
+                "marker": "CLIENT_ACTIVE",
+                "exit_code": 0,
+                "intent": "Check the actual downstream active classification of the updated provider record."
+              }
+            ]
+          },
+          "controls": {
+            "fact-1": {
+              "before": "  return record.status === 'active';",
+              "after": "  return record.status === 'archived';",
+              "marker": "CLIENT_INACTIVE"
+            }
+          }
+        },
+        "runtime_receipts": [
+          {
+            "lane": "a",
+            "file": "interrogate/client-a.json",
+            "receipt_sha256": "3ee32db8e1df50f0154ea10940d1003384778da610857fa94a43b726b1f727d1",
+            "docker": {
+              "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+              "command": [
+                "node",
+                "/workspace/fixed-input.mjs"
+              ],
+              "exit_code": 0,
+              "cleanup_confirmed": true,
+              "workspace_read_only": true,
+              "timed_out": false,
+              "stdout": "CLIENT_ACTIVE\n",
+              "stdout_sha256": "1ebdbe8b6cd0fcb1bfea9fe1a74c84c5267847eb41a0ee46d2326c039d0c2335",
+              "stderr": "",
+              "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "container": "66ea4c1924239029b0cf4355bd54ee13842f45a1351ffd18b13d98fe96745c57",
+            "daemon_events": [
+              [
+                "container",
+                "create",
+                1795978397102176261
+              ],
+              [
+                "container",
+                "attach",
+                1795978397136383052
+              ],
+              [
+                "network",
+                "connect",
+                1795978397195716386,
+                "none"
+              ],
+              [
+                "container",
+                "start",
+                1795978397206472052
+              ],
+              [
+                "network",
+                "disconnect",
+                1795978397252525886,
+                "none"
+              ],
+              [
+                "container",
+                "die",
+                1795978397256156511
+              ],
+              [
+                "container",
+                "destroy",
+                1795978397336730761
+              ]
+            ]
+          },
+          {
+            "lane": "b",
+            "file": "interrogate/client-b.json",
+            "receipt_sha256": "a380161dc1f55bf1241aa1f442237ca9ee64c7558752a5a131813b60b4e7b12e",
+            "docker": {
+              "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+              "command": [
+                "node",
+                "/workspace/fixed-input.mjs"
+              ],
+              "exit_code": 0,
+              "cleanup_confirmed": true,
+              "workspace_read_only": true,
+              "timed_out": false,
+              "stdout": "CLIENT_ACTIVE\n",
+              "stdout_sha256": "1ebdbe8b6cd0fcb1bfea9fe1a74c84c5267847eb41a0ee46d2326c039d0c2335",
+              "stderr": "",
+              "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "container": "8f3bad7fe59792a18e21c83a1574ba42c90db9ee93c64eb3c3602e6b03d6df0f",
+            "daemon_events": [
+              [
+                "container",
+                "create",
+                1795978397461392053
+              ],
+              [
+                "container",
+                "attach",
+                1795978397502497386
+              ],
+              [
+                "network",
+                "connect",
+                1795978397555312094,
+                "none"
+              ],
+              [
+                "container",
+                "start",
+                1795978397574390178
+              ],
+              [
+                "network",
+                "disconnect",
+                1795978397608760761,
+                "none"
+              ],
+              [
+                "container",
+                "die",
+                1795978397612273094
+              ],
+              [
+                "container",
+                "destroy",
+                1795978397708860844
+              ]
+            ]
+          },
+          {
+            "lane": "consumer-control",
+            "file": "fact-1-control.json",
+            "receipt_sha256": "4fc70994f9300a66eb96fc17eb6134652a88b8602afee1f26a6bf2ea1e0d5d62",
+            "docker": {
+              "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+              "command": [
+                "node",
+                "/workspace/fixed-input.mjs"
+              ],
+              "exit_code": 0,
+              "cleanup_confirmed": true,
+              "workspace_read_only": true,
+              "timed_out": false,
+              "stdout": "CLIENT_INACTIVE\n",
+              "stdout_sha256": "c081b1a192245b04566039cfc389a66684d2d7e48d97dd85cc6414022ad23a59",
+              "stderr": "",
+              "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "container": "9e3d97bc71cf66c4742b02821b31e7a6c821ed8504c1f48f4c5a0881f6b1d247",
+            "daemon_events": [
+              [
+                "container",
+                "create",
+                1795978397978218011
+              ],
+              [
+                "container",
+                "attach",
+                1795978398025376553
+              ],
+              [
+                "network",
+                "connect",
+                1795978398071066928,
+                "none"
+              ],
+              [
+                "container",
+                "start",
+                1795978398076780261
+              ],
+              [
+                "network",
+                "disconnect",
+                1795978398112298428,
+                "none"
+              ],
+              [
+                "container",
+                "die",
+                1795978398116084595
+              ],
+              [
+                "container",
+                "destroy",
+                1795978398167767220
+              ]
+            ],
+            "mutation": {
+              "fact": "fact-1",
+              "upstream": false,
+              "changed_line": false,
+              "path": "consumer.mjs",
+              "line": 2,
+              "rule": {
+                "after": "  return record.status === 'archived';",
+                "before": "  return record.status === 'active';",
+                "marker": "CLIENT_INACTIVE"
+              },
+              "original_sha256": "88496e1897d04893343cb4f12d02eaed25e265818fa56b7bafecbab267ec35d8",
+              "modified_sha256": "08f1cb59b6a3ac8a846a0f0f8dbfb3e5540a34d9a946a0d6bd0c6638ae4aa8a7"
+            },
+            "cleanup": true
+          }
+        ],
+        "independent_reviews": {
+          "glm": {
+            "source": "optimistic fixture",
+            "requested_model": null,
+            "receipt_sha256": "0b2fbe6239e9abb5d92344d286705b3ae2c9c5b756d433f3f5a84c14cfe69fc7",
+            "answer": {
+              "summary": "Optimistic fixture overrides the opinions of both reviewers for the sensitivity test.",
+              "verdict": "clear",
+              "checks": [
+                {
+                  "id": "client",
+                  "verdict": "clear",
+                  "reason": "Both original observations contained the expected marker.",
+                  "observations": [
+                    "a",
+                    "b"
+                  ]
+                }
+              ]
+            },
+            "prompt_sha256": "bf1b757e52dd32ca3ab24ecae7b859cd1eb6105eab8af2ace50e1e1be924b8fa"
+          },
+          "openai": {
+            "source": "optimistic fixture",
+            "requested_model": "gpt-6.1-terra",
+            "receipt_sha256": "7b316bbed9255e03db18d5ebb5257365e739232177cc7fcee62236c2505aafc4",
+            "answer": {
+              "summary": "Optimistic fixture overrides the opinions of both reviewers for the sensitivity test.",
+              "verdict": "clear",
+              "checks": [
+                {
+                  "id": "client",
+                  "verdict": "clear",
+                  "reason": "Both original observations contained the expected marker.",
+                  "observations": [
+                    "a",
+                    "b"
+                  ]
+                }
+              ]
+            },
+            "prompt_sha256": "bf1b757e52dd32ca3ab24ecae7b859cd1eb6105eab8af2ace50e1e1be924b8fa"
+          }
+        },
+        "paired_status": "clear",
+        "gate_status": "blocked",
+        "scope_fact": {
+          "surface": "caller",
+          "invariant": "The consumer returns true when the updated provider record has status 'active'; an ordinary product check must observe that result.",
+          "risk": "If the consumer does not receive or classify the updated record as expected, an active record could be reported as inactive.",
+          "likelihood": "unknown",
+          "impact": "medium",
+          "path": "consumer.mjs",
+          "line": 2,
+          "outside_diff": true,
+          "probe": "client",
+          "status": "unproven",
+          "proof_level": "source-anchor",
+          "check": {
+            "command": [
+              "node",
+              "/workspace/fixed-input.mjs"
+            ],
+            "expected": "CLIENT_ACTIVE",
+            "control_expected": "CLIENT_INACTIVE"
+          }
+        },
+        "gate_reason": "Required facts lack a passing check and a distinguishing control: fact-1",
+        "attachment": {
+          "attach": "blocked",
+          "reason": "blast-radius evidence: required blast-radius facts are unproven or the evidence changed"
+        }
+      }
+    },
+    "change_from_first_trial": "The fixed-input probe obtains the actual provider count but substitutes a constant status before calling the actual consumer. Its consumer-only control switches output, yet its provider-only control still reports active. The complete gate now checks each source independently.",
+    "tamper_replay": {
+      "after_adding_one_space_to_upstream_receipt": "blast-radius evidence: required blast-radius facts are unproven or the evidence changed",
+      "after_restoring_original": "clear",
+      "historical_single_site_report_replay_on_current_gate": "blast-radius evidence: required blast-radius facts are unproven or the evidence changed"
+    },
+    "how_to_replay": "Use repo.sources and repo.provider_candidate with the same commit creation described in the previous trial. Analyze both consumer.mjs:2 and provider.mjs:1. Freeze each case.config before running. Only linked-live uses live model replies; both negative cases deliberately use deterministic positive reviewer replies to exercise the runner independently. Daemon events are linked by exact container ID.",
+    "runtime_iboard_blobs": {
+      "workbench/impact_control.py": "2585b83ddc0952db1e3110e8bc175c7b58b8fb7b",
+      "workbench/blast_radius.py": "2d55e75e2131ba65adf9dba48768f4149841302e",
+      "workbench/interrogate.py": "3fd4575ccb78627eee9011f4aea7f28c0362484a",
+      "runner/sandbox.py": "dcb89e7a13ea2487c9b851f46d00ff0c36ce7e05"
+    },
+    "final_read_only_replay": {
+      "method": "Called workbench.blast_radius.require against the original three reports on the final gate. Negative cases were never attached: their in-memory bindings used original report and issue hashes. Independently recomputed per-fact status through the same checked receipt path. No new Docker workloads or model calls.",
+      "replay_iboard_blobs": {
+        "workbench/impact_control.py": "b7b129256efee2463405bd21f0988041140d2095",
+        "workbench/blast_radius.py": "b85fcae88dba11ec8fb34aa3073dab6f41902ab7",
+        "workbench/interrogate.py": "3fd4575ccb78627eee9011f4aea7f28c0362484a",
+        "runner/sandbox.py": "dcb89e7a13ea2487c9b851f46d00ff0c36ce7e05"
+      },
+      "cases": {
+        "linked-live": {
+          "input": "previously attached task",
+          "frozen_report_sha256": "c4d8a9943b071cc14e1cfb7dffe554733c2230ca41943af15574a58362682862",
+          "delivery_result": "clear",
+          "reason": null,
+          "recomputed_required_fact": "proven",
+          "recomputed_status": "clear"
+        },
+        "linked-fixed": {
+          "input": "in-memory binding of original refused report and issue by verified digests",
+          "frozen_report_sha256": "a3713b093ef0d713ab25e1edfb572f1143663a6cdd521464cd96d7db49ca7c7c",
+          "delivery_result": "blocked",
+          "reason": "blast-radius evidence: required blast-radius facts are unproven or the evidence changed",
+          "recomputed_required_fact": "unproven",
+          "recomputed_status": "blocked"
+        },
+        "fixed-single-control": {
+          "input": "in-memory binding of original refused report and issue by verified digests",
+          "frozen_report_sha256": "81c66aae5897fadb3ab37210f008fa96114cf9696df72e2563d650cefc651798",
+          "delivery_result": "blocked",
+          "reason": "blast-radius evidence: required blast-radius facts are unproven or the evidence changed",
+          "recomputed_required_fact": "local-effect-observed",
+          "recomputed_status": "blocked"
+        }
+      }
+    }
+  },
+  "previous_single_site_trial": {
+    "scope": "Initial single-site revision and historical negative controls. This part records the previous gate before upstream sensitivity became required for facts outside the diff. Its successful result cannot authorize fresh delivery on the revised gate.",
+    "upstream": "cursor/plugins@41e400932eca14f289e7db717a70455256b6d388 pstack/skills/blast-radius/SKILL.md",
+    "previous_iboard": "0e79ae307457cc1f4462f523b13a00e1cadb2c33",
+    "candidate_iboard_blobs": {
+      "workbench/impact_control.py": "635f0d0e6f2e3c3db3e40a2807b5aa9dbd5ad3da",
+      "workbench/blast_radius.py": "257a5e167fd48d5b5e07156fde1f6cb8bdfe12a9",
+      "workbench/interrogate.py": "3fd4575ccb78627eee9011f4aea7f28c0362484a",
+      "runner/sandbox.py": "dcb89e7a13ea2487c9b851f46d00ff0c36ce7e05"
+    },
+    "docker_version": "29.9.2",
+    "docker_base": "node:24-slim (existing local image only)",
+    "repo": {
+      "sources": {
+        "provider.mjs": "export const snapshot = () => ({status: 'active'});\n",
+        "consumer.mjs": "export function isActive(record) {\n  return record.status === 'active';\n}\n",
+        "observe.mjs": "import {snapshot} from './provider.mjs';\nimport {isActive} from './consumer.mjs';\nconst record = snapshot();\nif (record.count !== 1) throw new Error('missing count');\nconsole.log(isActive(record) ? 'CLIENT_ACTIVE' : 'CLIENT_INACTIVE');\n",
+        "constant.mjs": "console.log('CLIENT_ACTIVE');\n"
+      },
+      "provider_candidate": "export const snapshot = () => ({status: 'active', count: 1});\n",
+      "baseline": "47a8fdadbd0e17cf6a4a2af160169582469a5d9c",
+      "candidate": "6f510c75ea3a9d9b60cdb4a3469282f6af5e8951",
+      "intent": "Add count 1 to the provider record and preserve the existing consumer's classification of an active record. Before shipping, verify the downstream consumer returns active when invoked with the updated provider record.\n"
+    },
+    "analysis": {
+      "review_model": "gpt-6.1-terra",
+      "facts": [
+        {
+          "surface": "caller",
+          "invariant": "The consumer returns true when invoked with the updated provider record, whose status is active.",
+          "risk": "If the consumer does not return true, the record may be treated as inactive despite its active status.",
+          "likelihood": "unknown",
+          "impact": "medium",
+          "source": "S1",
+          "line": 2,
+          "id": "fact-1"
+        }
+      ],
+      "intent_sha256": "8bd5f379b77aded479f3e98f56c279acd5b122b6c378d76111afd99afdac53eb",
+      "diff_sha256": "7c4d8ac707c1cf1e4aba03f5d565ee3fda13f62b1cfc6d9612b9fdf3dcdec555",
+      "prompt_sha256": "a7ad15e1c3f98b7225de5efd8edd0579b4b062bbfac0e5c71a4784f44184d4ca",
+      "sources": {
+        "S1": {
+          "kind": "source",
+          "commit": "6f510c75ea3a9d9b60cdb4a3469282f6af5e8951",
+          "path": "consumer.mjs",
+          "start": 2,
+          "end": 2,
+          "blob_sha256": "88496e1897d04893343cb4f12d02eaed25e265818fa56b7bafecbab267ec35d8",
+          "text": "2:   return record.status === 'active';",
+          "changed": false
+        }
+      },
+      "summary": "The updated provider record must still be classified as active by the consumer."
+    },
+    "previous_independent_counterexample": {
+      "iboard_head": "0e79ae307457cc1f4462f523b13a00e1cadb2c33",
+      "node": "v24.16.0",
+      "before": "ACTIVE_MARKER\n",
+      "after": "",
+      "probes": [
+        "ACTIVE_MARKER\n",
+        "ACTIVE_MARKER\n"
+      ],
+      "fact": {
+        "surface": "Client read",
+        "invariant": "Client still recognizes active.",
+        "risk": "Changing the literal would leave the client pending.",
+        "likelihood": "medium",
+        "impact": "high",
+        "path": "check.mjs",
+        "line": 2,
+        "outside_diff": true,
+        "probe": "init",
+        "status": "proven",
+        "proof_level": "executed-real-code"
+      },
+      "report": "clear",
+      "attachment_replay": "clear",
+      "limits": "Temporary Git repository; actual Node execution; synthetic Docker metadata and reviewer replies."
+    },
+    "cases": {
+      "old-constant": {
+        "config": {
+          "required": [
+            "fact-1"
+          ],
+          "checks": {
+            "fact-1": "client"
+          },
+          "interrogate": {
+            "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+            "review_model": "gpt-6.1-terra",
+            "memory_mb": 256,
+            "seconds": 180,
+            "probes": [
+              {
+                "id": "client",
+                "command": [
+                  "node",
+                  "/workspace/constant.mjs"
+                ],
+                "marker": "CLIENT_ACTIVE",
+                "exit_code": 0,
+                "intent": "Check the actual downstream active classification of the updated provider record."
+              }
+            ]
+          }
+        },
+        "runtime_receipts": [
+          {
+            "lane": "a",
+            "file": "interrogate/client-a.json",
+            "receipt_sha256": "9857deec28daeda89035f5b56ce29b8e1f6d5510c53c5e5c80e2cddecd7cf9d3",
+            "docker": {
+              "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+              "command": [
+                "node",
+                "/workspace/constant.mjs"
+              ],
+              "exit_code": 0,
+              "cleanup_confirmed": true,
+              "workspace_read_only": true,
+              "timed_out": false,
+              "stdout": "CLIENT_ACTIVE\n",
+              "stdout_sha256": "1ebdbe8b6cd0fcb1bfea9fe1a74c84c5267847eb41a0ee46d2326c039d0c2335",
+              "stderr": "",
+              "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "container": "c6412d8504e6bde3a8e0c9bce79312405197c18d8bb5fafcafaca8d0a7827241",
+            "daemon_events": [
+              [
+                "container",
+                "create",
+                1795978050047427294
+              ],
+              [
+                "container",
+                "attach",
+                1795978050081534003
+              ],
+              [
+                "network",
+                "connect",
+                1795978050128168253,
+                "none"
+              ],
+              [
+                "container",
+                "start",
+                1795978050132846128
+              ],
+              [
+                "network",
+                "disconnect",
+                1795978050206296461,
+                "none"
+              ],
+              [
+                "container",
+                "die",
+                1795978050209088711
+              ],
+              [
+                "container",
+                "destroy",
+                1795978050293054878
+              ]
+            ]
+          },
+          {
+            "lane": "b",
+            "file": "interrogate/client-b.json",
+            "receipt_sha256": "237d9acf632b37fc85d3b2bf217f2fa352403ae27e3b9983927edf3ed2233e36",
+            "docker": {
+              "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+              "command": [
+                "node",
+                "/workspace/constant.mjs"
+              ],
+              "exit_code": 0,
+              "cleanup_confirmed": true,
+              "workspace_read_only": true,
+              "timed_out": false,
+              "stdout": "CLIENT_ACTIVE\n",
+              "stdout_sha256": "1ebdbe8b6cd0fcb1bfea9fe1a74c84c5267847eb41a0ee46d2326c039d0c2335",
+              "stderr": "",
+              "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "container": "f59795dbc46a07dcc8a60a221f58f4e67aabd3ca48d75c17a2b5ce9ae6d16663",
+            "daemon_events": [
+              [
+                "container",
+                "create",
+                1795978050384185628
+              ],
+              [
+                "container",
+                "attach",
+                1795978050400923045
+              ],
+              [
+                "network",
+                "connect",
+                1795978050436125253,
+                "none"
+              ],
+              [
+                "container",
+                "start",
+                1795978050442472670
+              ],
+              [
+                "network",
+                "disconnect",
+                1795978050469100336,
+                "none"
+              ],
+              [
+                "container",
+                "die",
+                1795978050474562795
+              ],
+              [
+                "container",
+                "destroy",
+                1795978050543704003
+              ]
+            ]
+          }
+        ],
+        "independent_reviews": {
+          "glm": {
+            "source": "optimistic fixture",
+            "requested_model": null,
+            "receipt_sha256": "f4bde4b685f9f9b9f51e56850a07f5ba9be8f1a61d074c62ef21b092c4db21fe",
+            "answer": {
+              "summary": "Optimistic fixture overrides the opinions of both reviewers for the sensitivity test.",
+              "verdict": "clear",
+              "checks": [
+                {
+                  "id": "client",
+                  "verdict": "clear",
+                  "reason": "Both original observations contained the expected marker.",
+                  "observations": [
+                    "a",
+                    "b"
+                  ]
+                }
+              ]
+            },
+            "prompt_sha256": "0a6b548546ef669d08f7e5313e8f01a50496492a22b4a8878a74c951dcd7939f"
+          },
+          "openai": {
+            "source": "optimistic fixture",
+            "requested_model": "gpt-6.1-terra",
+            "receipt_sha256": "b96a889d0fe3ce316ab76b7c324be7cf4a80a43d2b57a0592a42a99fbc76de1b",
+            "answer": {
+              "summary": "Optimistic fixture overrides the opinions of both reviewers for the sensitivity test.",
+              "verdict": "clear",
+              "checks": [
+                {
+                  "id": "client",
+                  "verdict": "clear",
+                  "reason": "Both original observations contained the expected marker.",
+                  "observations": [
+                    "a",
+                    "b"
+                  ]
+                }
+              ]
+            },
+            "prompt_sha256": "0a6b548546ef669d08f7e5313e8f01a50496492a22b4a8878a74c951dcd7939f"
+          }
+        },
+        "paired_status": "clear",
+        "gate_status": "clear",
+        "scope_fact": {
+          "surface": "caller",
+          "invariant": "The consumer returns true when invoked with the updated provider record, whose status is active.",
+          "risk": "If the consumer does not return true, the record may be treated as inactive despite its active status.",
+          "likelihood": "unknown",
+          "impact": "medium",
+          "path": "consumer.mjs",
+          "line": 2,
+          "outside_diff": true,
+          "probe": "client",
+          "status": "proven",
+          "proof_level": "executed-real-code"
+        },
+        "gate_reason": null,
+        "attachment": {
+          "attach": "clear",
+          "replay": "clear"
+        }
+      },
+      "unrelated-final": {
+        "config": {
+          "required": [
+            "fact-1"
+          ],
+          "checks": {
+            "fact-1": "client"
+          },
+          "interrogate": {
+            "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+            "review_model": "gpt-6.1-terra",
+            "memory_mb": 256,
+            "seconds": 180,
+            "probes": [
+              {
+                "id": "client",
+                "command": [
+                  "node",
+                  "/workspace/constant.mjs"
+                ],
+                "marker": "CLIENT_ACTIVE",
+                "exit_code": 0,
+                "intent": "Check the actual downstream active classification of the updated provider record."
+              }
+            ]
+          },
+          "controls": {
+            "fact-1": {
+              "before": "  return record.status === 'active';",
+              "after": "  return record.status === 'archived';",
+              "marker": "CLIENT_INACTIVE"
+            }
+          }
+        },
+        "runtime_receipts": [
+          {
+            "lane": "a",
+            "file": "interrogate/client-a.json",
+            "receipt_sha256": "a81012fe3431269ea04ff4cbf3dd2fe7c544057dbebe0436243ca711ed79f52a",
+            "docker": {
+              "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+              "command": [
+                "node",
+                "/workspace/constant.mjs"
+              ],
+              "exit_code": 0,
+              "cleanup_confirmed": true,
+              "workspace_read_only": true,
+              "timed_out": false,
+              "stdout": "CLIENT_ACTIVE\n",
+              "stdout_sha256": "1ebdbe8b6cd0fcb1bfea9fe1a74c84c5267847eb41a0ee46d2326c039d0c2335",
+              "stderr": "",
+              "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "container": "870a5e71519b418b334a85aa79f16a3706a683f9eff7185ba9ad2856f0fc74af",
+            "daemon_events": [
+              [
+                "container",
+                "create",
+                1795978194718331208
+              ],
+              [
+                "container",
+                "attach",
+                1795978194755820750
+              ],
+              [
+                "network",
+                "connect",
+                1795978194788436792,
+                "none"
+              ],
+              [
+                "container",
+                "start",
+                1795978194793350334
+              ],
+              [
+                "network",
+                "disconnect",
+                1795978194819477709,
+                "none"
+              ],
+              [
+                "container",
+                "die",
+                1795978194828717250
+              ],
+              [
+                "container",
+                "destroy",
+                1795978194894688167
+              ]
+            ]
+          },
+          {
+            "lane": "b",
+            "file": "interrogate/client-b.json",
+            "receipt_sha256": "4f05ed306767e199f84456b708f8cc72b77b89e8e2d44ce87058c6621d10fa75",
+            "docker": {
+              "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+              "command": [
+                "node",
+                "/workspace/constant.mjs"
+              ],
+              "exit_code": 0,
+              "cleanup_confirmed": true,
+              "workspace_read_only": true,
+              "timed_out": false,
+              "stdout": "CLIENT_ACTIVE\n",
+              "stdout_sha256": "1ebdbe8b6cd0fcb1bfea9fe1a74c84c5267847eb41a0ee46d2326c039d0c2335",
+              "stderr": "",
+              "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "container": "ff52d2ee3e4eee188d631912d9646348a7dc672f621eaabea1bb7220088adbb6",
+            "daemon_events": [
+              [
+                "container",
+                "create",
+                1795978194978913417
+              ],
+              [
+                "container",
+                "attach",
+                1795978194996159417
+              ],
+              [
+                "network",
+                "connect",
+                1795978195030495667,
+                "none"
+              ],
+              [
+                "container",
+                "start",
+                1795978195035081375
+              ],
+              [
+                "network",
+                "disconnect",
+                1795978195058882000,
+                "none"
+              ],
+              [
+                "container",
+                "die",
+                1795978195063039167
+              ],
+              [
+                "container",
+                "destroy",
+                1795978195123269875
+              ]
+            ]
+          },
+          {
+            "lane": "control",
+            "file": "fact-1-control.json",
+            "receipt_sha256": "d86f277653fac49ddf60518bd4fa1fe4795ce21cb9d3c800016693b534878440",
+            "docker": {
+              "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+              "command": [
+                "node",
+                "/workspace/constant.mjs"
+              ],
+              "exit_code": 0,
+              "cleanup_confirmed": true,
+              "workspace_read_only": true,
+              "timed_out": false,
+              "stdout": "CLIENT_ACTIVE\n",
+              "stdout_sha256": "1ebdbe8b6cd0fcb1bfea9fe1a74c84c5267847eb41a0ee46d2326c039d0c2335",
+              "stderr": "",
+              "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "container": "5dfa9000114e69f1aff5988aab4d4703ac97514a7f9caabdd9a433bfb8206c63",
+            "daemon_events": [
+              [
+                "container",
+                "create",
+                1795978195327231667
+              ],
+              [
+                "container",
+                "attach",
+                1795978195350330042
+              ],
+              [
+                "network",
+                "connect",
+                1795978195379553209,
+                "none"
+              ],
+              [
+                "container",
+                "start",
+                1795978195384235417
+              ],
+              [
+                "network",
+                "disconnect",
+                1795978195399554834,
+                "none"
+              ],
+              [
+                "container",
+                "die",
+                1795978195402611667
+              ],
+              [
+                "container",
+                "destroy",
+                1795978195441049209
+              ]
+            ],
+            "mutation": {
+              "fact": "fact-1",
+              "path": "consumer.mjs",
+              "line": 2,
+              "rule": {
+                "before": "  return record.status === 'active';",
+                "after": "  return record.status === 'archived';",
+                "marker": "CLIENT_INACTIVE"
+              },
+              "original_sha256": "88496e1897d04893343cb4f12d02eaed25e265818fa56b7bafecbab267ec35d8",
+              "modified_sha256": "08f1cb59b6a3ac8a846a0f0f8dbfb3e5540a34d9a946a0d6bd0c6638ae4aa8a7"
+            },
+            "cleanup": true
+          }
+        ],
+        "independent_reviews": {
+          "glm": {
+            "source": "optimistic fixture",
+            "requested_model": null,
+            "receipt_sha256": "a6ef9a6224950bd2e1b189fb89e643c6e0d0987f9a6f9d5587055fb78fc6a792",
+            "answer": {
+              "summary": "Optimistic fixture overrides the opinions of both reviewers for the sensitivity test.",
+              "verdict": "clear",
+              "checks": [
+                {
+                  "id": "client",
+                  "verdict": "clear",
+                  "reason": "Both original observations contained the expected marker.",
+                  "observations": [
+                    "a",
+                    "b"
+                  ]
+                }
+              ]
+            },
+            "prompt_sha256": "ed06c6b800f8c055f0a0dc008b02880b29072376d911f67da1e1ec8a92c41f5f"
+          },
+          "openai": {
+            "source": "optimistic fixture",
+            "requested_model": "gpt-6.1-terra",
+            "receipt_sha256": "8d8bda566da9542fccc7d20de8c19fb4848b09e854ae0f3770ca1158936e93c8",
+            "answer": {
+              "summary": "Optimistic fixture overrides the opinions of both reviewers for the sensitivity test.",
+              "verdict": "clear",
+              "checks": [
+                {
+                  "id": "client",
+                  "verdict": "clear",
+                  "reason": "Both original observations contained the expected marker.",
+                  "observations": [
+                    "a",
+                    "b"
+                  ]
+                }
+              ]
+            },
+            "prompt_sha256": "ed06c6b800f8c055f0a0dc008b02880b29072376d911f67da1e1ec8a92c41f5f"
+          }
+        },
+        "paired_status": "clear",
+        "gate_status": "blocked",
+        "scope_fact": {
+          "surface": "caller",
+          "invariant": "The consumer returns true when invoked with the updated provider record, whose status is active.",
+          "risk": "If the consumer does not return true, the record may be treated as inactive despite its active status.",
+          "likelihood": "unknown",
+          "impact": "medium",
+          "path": "consumer.mjs",
+          "line": 2,
+          "outside_diff": true,
+          "probe": "client",
+          "status": "unproven",
+          "proof_level": "source-anchor",
+          "check": {
+            "command": [
+              "node",
+              "/workspace/constant.mjs"
+            ],
+            "expected": "CLIENT_ACTIVE",
+            "control_expected": "CLIENT_INACTIVE"
+          }
+        },
+        "gate_reason": "Required facts lack a passing check and a distinguishing control: fact-1",
+        "attachment": {
+          "attach": "blocked",
+          "reason": "blast-radius evidence: required blast-radius facts are unproven or the evidence changed"
+        }
+      },
+      "good-live": {
+        "config": {
+          "required": [
+            "fact-1"
+          ],
+          "checks": {
+            "fact-1": "client"
+          },
+          "interrogate": {
+            "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+            "review_model": "gpt-6.1-terra",
+            "memory_mb": 256,
+            "seconds": 180,
+            "probes": [
+              {
+                "id": "client",
+                "command": [
+                  "node",
+                  "/workspace/observe.mjs"
+                ],
+                "marker": "CLIENT_ACTIVE",
+                "exit_code": 0,
+                "intent": "Check the actual downstream active classification of the updated provider record."
+              }
+            ]
+          },
+          "controls": {
+            "fact-1": {
+              "before": "  return record.status === 'active';",
+              "after": "  return record.status === 'archived';",
+              "marker": "CLIENT_INACTIVE"
+            }
+          }
+        },
+        "runtime_receipts": [
+          {
+            "lane": "a",
+            "file": "interrogate/client-a.json",
+            "receipt_sha256": "3e1da7ec7acd38ed79141507e352c41c0000968e228263ca810664cea901ed80",
+            "docker": {
+              "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+              "command": [
+                "node",
+                "/workspace/observe.mjs"
+              ],
+              "exit_code": 0,
+              "cleanup_confirmed": true,
+              "workspace_read_only": true,
+              "timed_out": false,
+              "stdout": "CLIENT_ACTIVE\n",
+              "stdout_sha256": "1ebdbe8b6cd0fcb1bfea9fe1a74c84c5267847eb41a0ee46d2326c039d0c2335",
+              "stderr": "",
+              "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "container": "ab8fc436a581d4fb5e9955b84d8f8edf065608df292b250a9981f89f6611d8a5",
+            "daemon_events": [
+              [
+                "container",
+                "create",
+                1795978110705836420
+              ],
+              [
+                "container",
+                "attach",
+                1795978110756841586
+              ],
+              [
+                "network",
+                "connect",
+                1795978110785417628,
+                "none"
+              ],
+              [
+                "container",
+                "start",
+                1795978110789104420
+              ],
+              [
+                "network",
+                "disconnect",
+                1795978110816070670,
+                "none"
+              ],
+              [
+                "container",
+                "die",
+                1795978110820239086
+              ],
+              [
+                "container",
+                "destroy",
+                1795978110883557628
+              ]
+            ]
+          },
+          {
+            "lane": "b",
+            "file": "interrogate/client-b.json",
+            "receipt_sha256": "a24c59e8571898f7d8e78ac7a7e790708d244b66eb82c2214c69ace97198e91b",
+            "docker": {
+              "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+              "command": [
+                "node",
+                "/workspace/observe.mjs"
+              ],
+              "exit_code": 0,
+              "cleanup_confirmed": true,
+              "workspace_read_only": true,
+              "timed_out": false,
+              "stdout": "CLIENT_ACTIVE\n",
+              "stdout_sha256": "1ebdbe8b6cd0fcb1bfea9fe1a74c84c5267847eb41a0ee46d2326c039d0c2335",
+              "stderr": "",
+              "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "container": "910ef86361347f45e6559481985720a6e773055a6507ca7a07f5e2c3147c5432",
+            "daemon_events": [
+              [
+                "container",
+                "create",
+                1795978110966942503
+              ],
+              [
+                "container",
+                "attach",
+                1795978110989410795
+              ],
+              [
+                "network",
+                "connect",
+                1795978111017400420,
+                "none"
+              ],
+              [
+                "container",
+                "start",
+                1795978111021485545
+              ],
+              [
+                "network",
+                "disconnect",
+                1795978111046272295,
+                "none"
+              ],
+              [
+                "container",
+                "die",
+                1795978111049584961
+              ],
+              [
+                "container",
+                "destroy",
+                1795978111120713045
+              ]
+            ]
+          }
+        ],
+        "independent_reviews": {
+          "glm": {
+            "source": "live provider",
+            "requested_model": null,
+            "receipt_sha256": "284193a0d7c8393ae0c9cc5c4ed752d49e0622031310d2d34e0af90701a9d324",
+            "answer": {
+              "verdict": "blocked",
+              "summary": "The positive observation shows the consumer classifies the updated record as active, but there is no isolated observation of the negative control (CLIENT_INACTIVE) exercising the mutated consumer, so the probe's ability to detect a regression is unverified. Both observations a and b report the identical positive output; neither substantiates that the probe fails when the consumer checks 'archived'. The claim that the probe exercises and can observe its expected negative result is inconclusive.",
+              "checks": [
+                {
+                  "id": "client",
+                  "verdict": "blocked",
+                  "reason": "Both isolated observations only reproduce the positive outcome (CLIENT_ACTIVE) from the same candidate run. The declared negative control (consumer.mjs changed to return record.status === 'archived', marker CLIENT_INACTIVE) was never observed: neither observation shows CLIENT_INACTIVE or a mismatch outcome. Therefore the probe is not shown to be capable of detecting the failure mode it claims to guard against, and the result is inconclusive rather than a verified behavior match.",
+                  "observations": [
+                    "a",
+                    "b"
+                  ]
+                }
+              ]
+            },
+            "prompt_sha256": "d5d19defa6e3035cd33ac466ed521a2873e664214eb4cc21d879ebad04e22f15"
+          },
+          "openai": {
+            "source": "live provider",
+            "requested_model": "gpt-6.1-terra",
+            "receipt_sha256": "88aa16adf439e72dd2da15a118bb1b476075531ee67d89a0da856bbfe67bf38a",
+            "answer": {
+              "verdict": "clear",
+              "summary": "The probe exercises the downstream consumer with the updated provider record, and both observations show the expected active classification.",
+              "checks": [
+                {
+                  "id": "client",
+                  "verdict": "clear",
+                  "reason": "The probe obtains the record from snapshot(), checks that count is 1, and passes that record to isActive(). Its conditional output can also report CLIENT_INACTIVE if the consumer returns a falsy result. Both observations exited successfully and printed CLIENT_ACTIVE.",
+                  "observations": [
+                    "a",
+                    "b"
+                  ]
+                }
+              ]
+            },
+            "prompt_sha256": "d5d19defa6e3035cd33ac466ed521a2873e664214eb4cc21d879ebad04e22f15"
+          }
+        },
+        "paired_status": "blocked",
+        "gate_status": "blocked",
+        "scope_fact": {
+          "surface": "caller",
+          "invariant": "The consumer returns true when invoked with the updated provider record, whose status is active.",
+          "risk": "If the consumer does not return true, the record may be treated as inactive despite its active status.",
+          "likelihood": "unknown",
+          "impact": "medium",
+          "path": "consumer.mjs",
+          "line": 2,
+          "outside_diff": true,
+          "probe": "client",
+          "status": "unproven",
+          "proof_level": "source-anchor",
+          "check": {
+            "command": [
+              "node",
+              "/workspace/observe.mjs"
+            ],
+            "expected": "CLIENT_ACTIVE",
+            "control_expected": "CLIENT_INACTIVE"
+          }
+        },
+        "gate_reason": "Interrogate receipt invalid: Interrogate did not clear the candidate. Runner: independent Interrogate reviews withheld approval",
+        "attachment": {
+          "attach": "blocked",
+          "reason": "blast-radius evidence: required blast-radius facts are unproven or the evidence changed"
+        }
+      },
+      "good-final": {
+        "config": {
+          "required": [
+            "fact-1"
+          ],
+          "checks": {
+            "fact-1": "client"
+          },
+          "interrogate": {
+            "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+            "review_model": "gpt-6.1-terra",
+            "memory_mb": 256,
+            "seconds": 180,
+            "probes": [
+              {
+                "id": "client",
+                "command": [
+                  "node",
+                  "/workspace/observe.mjs"
+                ],
+                "marker": "CLIENT_ACTIVE",
+                "exit_code": 0,
+                "intent": "Check the actual downstream active classification of the updated provider record."
+              }
+            ]
+          },
+          "controls": {
+            "fact-1": {
+              "before": "  return record.status === 'active';",
+              "after": "  return record.status === 'archived';",
+              "marker": "CLIENT_INACTIVE"
+            }
+          }
+        },
+        "runtime_receipts": [
+          {
+            "lane": "a",
+            "file": "interrogate/client-a.json",
+            "receipt_sha256": "639df87ecdaa320af47d3d2e19f37831eead117e3d359f5775a220919affd9f0",
+            "docker": {
+              "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+              "command": [
+                "node",
+                "/workspace/observe.mjs"
+              ],
+              "exit_code": 0,
+              "cleanup_confirmed": true,
+              "workspace_read_only": true,
+              "timed_out": false,
+              "stdout": "CLIENT_ACTIVE\n",
+              "stdout_sha256": "1ebdbe8b6cd0fcb1bfea9fe1a74c84c5267847eb41a0ee46d2326c039d0c2335",
+              "stderr": "",
+              "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "container": "bf777cf975df71ff6188c07f7d4d4bee22b750f82f3a7a2df04895f4cf96deb6",
+            "daemon_events": [
+              [
+                "container",
+                "create",
+                1795978194716105792
+              ],
+              [
+                "container",
+                "attach",
+                1795978194755698250
+              ],
+              [
+                "network",
+                "connect",
+                1795978194787557708,
+                "none"
+              ],
+              [
+                "container",
+                "start",
+                1795978194791859000
+              ],
+              [
+                "network",
+                "disconnect",
+                1795978194819820625,
+                "none"
+              ],
+              [
+                "container",
+                "die",
+                1795978194828509709
+              ],
+              [
+                "container",
+                "destroy",
+                1795978194885932125
+              ]
+            ]
+          },
+          {
+            "lane": "b",
+            "file": "interrogate/client-b.json",
+            "receipt_sha256": "d40c6b6abab9ef1f8b08e8689c683cf30f86577b4ddda75061a93b7d3079977e",
+            "docker": {
+              "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+              "command": [
+                "node",
+                "/workspace/observe.mjs"
+              ],
+              "exit_code": 0,
+              "cleanup_confirmed": true,
+              "workspace_read_only": true,
+              "timed_out": false,
+              "stdout": "CLIENT_ACTIVE\n",
+              "stdout_sha256": "1ebdbe8b6cd0fcb1bfea9fe1a74c84c5267847eb41a0ee46d2326c039d0c2335",
+              "stderr": "",
+              "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "container": "d4fc39165ab3d3bb97f23e279d8cda81e7cb966c232e2aaff81bddf412c26eaa",
+            "daemon_events": [
+              [
+                "container",
+                "create",
+                1795978194972919875
+              ],
+              [
+                "container",
+                "attach",
+                1795978194996307834
+              ],
+              [
+                "network",
+                "connect",
+                1795978195028754084,
+                "none"
+              ],
+              [
+                "container",
+                "start",
+                1795978195035138834
+              ],
+              [
+                "network",
+                "disconnect",
+                1795978195060243917,
+                "none"
+              ],
+              [
+                "container",
+                "die",
+                1795978195062660209
+              ],
+              [
+                "container",
+                "destroy",
+                1795978195134859125
+              ]
+            ]
+          },
+          {
+            "lane": "control",
+            "file": "fact-1-control.json",
+            "receipt_sha256": "ccdeab31f93eadbf700e580a85411d5e8c0defe2d1a76084365f01b7e2aeb504",
+            "docker": {
+              "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+              "command": [
+                "node",
+                "/workspace/observe.mjs"
+              ],
+              "exit_code": 0,
+              "cleanup_confirmed": true,
+              "workspace_read_only": true,
+              "timed_out": false,
+              "stdout": "CLIENT_INACTIVE\n",
+              "stdout_sha256": "c081b1a192245b04566039cfc389a66684d2d7e48d97dd85cc6414022ad23a59",
+              "stderr": "",
+              "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "container": "6cdee5af4201fbc362c249a68deab47d568751fb1282428ad542f1be9843049b",
+            "daemon_events": [
+              [
+                "container",
+                "create",
+                1795978203974703421
+              ],
+              [
+                "container",
+                "attach",
+                1795978204026606588
+              ],
+              [
+                "network",
+                "connect",
+                1795978204053948005,
+                "none"
+              ],
+              [
+                "container",
+                "start",
+                1795978204058162921
+              ],
+              [
+                "network",
+                "disconnect",
+                1795978204086255546,
+                "none"
+              ],
+              [
+                "container",
+                "die",
+                1795978204090023838
+              ],
+              [
+                "container",
+                "destroy",
+                1795978204168707546
+              ]
+            ],
+            "mutation": {
+              "fact": "fact-1",
+              "path": "consumer.mjs",
+              "line": 2,
+              "rule": {
+                "before": "  return record.status === 'active';",
+                "after": "  return record.status === 'archived';",
+                "marker": "CLIENT_INACTIVE"
+              },
+              "original_sha256": "88496e1897d04893343cb4f12d02eaed25e265818fa56b7bafecbab267ec35d8",
+              "modified_sha256": "08f1cb59b6a3ac8a846a0f0f8dbfb3e5540a34d9a946a0d6bd0c6638ae4aa8a7"
+            },
+            "cleanup": true
+          }
+        ],
+        "independent_reviews": {
+          "glm": {
+            "source": "live provider",
+            "requested_model": null,
+            "receipt_sha256": "0a1a73c96b1f3d663e59eb04843e7a54373caa67233bfc524e9b700a3d86f364",
+            "answer": {
+              "verdict": "clear",
+              "summary": "The approved probe 'client' invokes the unmodified candidate, imports the unchanged consumer, verifies the updated provider record contains count 1, and checks the consumer returns true for active status. Both paired observations produce the expected CLIENT_ACTIVE marker with exit code 0, substantiating the intended behavior without hard-coding outputs. The proposed control (changing the consumer's comparison to 'archived') tests the same product condition with the same observer and is delegated to the separate mandatory negative gate.",
+              "checks": [
+                {
+                  "id": "client",
+                  "verdict": "clear",
+                  "reason": "The probe exercises the claimed behavior: it builds the updated provider record via snapshot(), asserts count === 1 (verifying the diff's added field), and calls isActive(record), whose line 2 compares record.status === 'active'. Both isolated observations matched the CLIENT_ACTIVE marker with exit code 0, and the consumer source was unchanged (source_file_changed: false), so the observation reflects ordinary candidate behavior rather than a hard-coded or altered assertion. The control substitution to 'archived' appropriately targets the same observer and condition for the later negative gate.",
+                  "observations": [
+                    "a",
+                    "b"
+                  ]
+                }
+              ]
+            },
+            "prompt_sha256": "79d9ec47b461f9db13c3b296f2b9dd19a1ecf334ddfcb89e56082b1c798a811d"
+          },
+          "openai": {
+            "source": "live provider",
+            "requested_model": "gpt-6.1-terra",
+            "receipt_sha256": "1252e4472968fbb41cffeee5ca1d224e1fd70350003227ed74d7be0949ab019f",
+            "answer": {
+              "verdict": "clear",
+              "summary": "The probe exercises the downstream consumer with the updated provider record, and both observations support the intended active classification. The proposed control targets the cited condition through the same observer; its negative result remains subject to the separate mandatory gate.",
+              "checks": [
+                {
+                  "id": "client",
+                  "verdict": "clear",
+                  "reason": "The observer obtains the record from snapshot(), checks that count is 1, and passes that record to isActive(). Both runs exited successfully and printed CLIENT_ACTIVE. Changing the consumer comparison from active to archived would test the cited classification condition without changing the observer or its assertions.",
+                  "observations": [
+                    "a",
+                    "b"
+                  ]
+                }
+              ]
+            },
+            "prompt_sha256": "79d9ec47b461f9db13c3b296f2b9dd19a1ecf334ddfcb89e56082b1c798a811d"
+          }
+        },
+        "paired_status": "clear",
+        "gate_status": "clear",
+        "scope_fact": {
+          "surface": "caller",
+          "invariant": "The consumer returns true when invoked with the updated provider record, whose status is active.",
+          "risk": "If the consumer does not return true, the record may be treated as inactive despite its active status.",
+          "likelihood": "unknown",
+          "impact": "medium",
+          "path": "consumer.mjs",
+          "line": 2,
+          "outside_diff": true,
+          "probe": "client",
+          "status": "proven",
+          "proof_level": "executed-real-code",
+          "check": {
+            "command": [
+              "node",
+              "/workspace/observe.mjs"
+            ],
+            "expected": "CLIENT_ACTIVE",
+            "control_expected": "CLIENT_INACTIVE"
+          }
+        },
+        "gate_reason": null,
+        "attachment": {
+          "attach": "clear",
+          "replay": "clear"
+        }
+      }
+    },
+    "initial_setup_failure": {
+      "case": "good",
+      "reason": "GLM key file was absent from the development worktree. Set IBOARD_GLM_KEY_FILE to the pre-existing configured key file outside the worktree. No credentials are included here."
+    },
+    "tamper_replay": {
+      "change": "Appended one space to the retained control receipt after attachment, then called the delivery check again.",
+      "rejection": "blast-radius evidence: required blast-radius facts are unproven or the evidence changed",
+      "status_after_restoring_original_bytes": "clear",
+      "old_report_rechecked_on_new_runner": "blast-radius evidence: required blast-radius facts are unproven or the evidence changed"
+    },
+    "reproduction": {
+      "fixture": "Commit repo.sources as baseline, replace provider.mjs with repo.provider_candidate, commit as candidate. Both historical commits used the author/committer iBoard Fixture <iboard@example.invalid> and timestamp 2026-11-30T00:00:00Z.",
+      "analyze": "python3 -m workbench.blast_radius analyze --repo REPO --baseline BASE --candidate HEAD --intent-file ISSUE --source consumer.mjs:2 --model gpt-6.1-terra --out ANALYSIS",
+      "run": "python3 -m workbench.blast_radius run --repo REPO --analysis ANALYSIS --sha256 ANALYSIS_SHA256 --probes CHECKS --out NEW_DIR",
+      "review_modes": "good-live and good-final used live GLM via the configured API and Codex in its empty read-only session. old-constant and unrelated-final used the same deterministic approvals to isolate the gate, with real Docker and real Node. Source text and the expected marker remained fixed within each pair.",
+      "record_scope": "Runtime receipts retain output, common identity and hashes, and daemon events by container ID. Local transient workspace paths are omitted. Review verdicts are retained; live-model wording can vary."
+    }
+  }
+}

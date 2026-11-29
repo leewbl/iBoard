@@ -1,0 +1,135 @@
+{
+  "scope": "Image adapter integration on two real OpenClaw modules. Three independent offline containers use the same helper, image and argument. The temporary change is a counterfactual, not a reported OpenClaw bug. This exercise does not include model review, task attachment or production OpenClaw.",
+  "revision": "54710b123fe94a2139930c1d7c038e7623345a5e",
+  "image": "sha256:91e011beb73aa8070b354b29652676e641b6541f818422e1b6a2ffe01f48c86a",
+  "helper": "import { parseDurationMs } from '/app/src/cli/parse-duration.ts';\nimport { readFileSync } from 'node:fs';\nimport { createHash } from 'node:crypto';\nfor (const name of ['src/cli/parse-duration.ts','src/infra/format-time/duration-units.ts']) {\n  console.log(name,createHash('sha256').update(readFileSync('/app/'+name)).digest('hex'));\n}\nconsole.log('2ms',parseDurationMs('2ms'));\nconsole.log('2s',parseDurationMs('2s'));\n",
+  "inputs": [
+    "2ms",
+    "2s"
+  ],
+  "runs": [
+    {
+      "role": "original",
+      "receipt": {
+        "workspace": "/private/var/folders/yw/px65mzds2nx6dg0mk3b92bm00000gp/T/iboard-duration-control-66e48fig",
+        "image": "sha256:91e011beb73aa8070b354b29652676e641b6541f818422e1b6a2ffe01f48c86a",
+        "command": [
+          "node",
+          "--import",
+          "/app/node_modules/tsx/dist/loader.mjs",
+          "/workspace/probe.mjs"
+        ],
+        "workdir": ".",
+        "source_root": "/app",
+        "container_workdir": "/app",
+        "timeout_seconds": 40,
+        "memory_mb": 512,
+        "pids_limit": 256,
+        "workspace_read_only": true,
+        "tmpfs_mb": 1024,
+        "started_at": "2026-11-29T18:50:27.097104+00:00",
+        "exit_code": 0,
+        "create_exit_code": 0,
+        "timed_out": false,
+        "cleanup_confirmed": true,
+        "create_stdout": "6e46b826196981fbf98eb8ae3e998e28d72b2ab2f147ce3db30709a9e06739d5\n",
+        "create_stdout_truncated": false,
+        "create_stderr": "",
+        "create_stderr_truncated": false,
+        "stdout": "src/cli/parse-duration.ts 937285e1cf85c595c46ea5cec279aa7509c47cd09f0e063497b1077827e51f79\nsrc/infra/format-time/duration-units.ts 4bb29be0fc435cdb1dfb7339de5a23468f416f7b550f1db91fe2d28950a58172\n2ms 2\n2s 2000\n",
+        "stdout_truncated": false,
+        "stdout_sha256": "488ce47be563a6bc1a87b056829badcfa2d197c6403f628bf8d5df549ae296de",
+        "stderr": "",
+        "stderr_truncated": false,
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "elapsed_seconds": 0.337,
+        "container_created": true
+      }
+    },
+    {
+      "role": "control",
+      "receipt": {
+        "workspace": "/private/var/folders/yw/px65mzds2nx6dg0mk3b92bm00000gp/T/iboard-duration-control-8p0ueaj1",
+        "image": "sha256:91e011beb73aa8070b354b29652676e641b6541f818422e1b6a2ffe01f48c86a",
+        "command": [
+          "node",
+          "--import",
+          "/app/node_modules/tsx/dist/loader.mjs",
+          "/workspace/probe.mjs"
+        ],
+        "workdir": ".",
+        "source_root": "/app",
+        "container_workdir": "/app",
+        "timeout_seconds": 40,
+        "memory_mb": 512,
+        "pids_limit": 256,
+        "workspace_read_only": true,
+        "tmpfs_mb": 1024,
+        "started_at": "2026-11-29T18:50:27.486864+00:00",
+        "exit_code": 0,
+        "create_exit_code": 0,
+        "timed_out": false,
+        "cleanup_confirmed": true,
+        "impact_overlay": {
+          "path": "src/infra/format-time/duration-units.ts",
+          "sha256": "6f3188ece6ca7c2cca1c1a4496fe7f1ad6081ad6d6da02551a166f7cc0a4428c"
+        },
+        "create_stdout": "879466aaa3f99bfa57c0a3e00a445bbd2a8b252277b57c33913b3dc03a0b0fa7\n",
+        "create_stdout_truncated": false,
+        "create_stderr": "",
+        "create_stderr_truncated": false,
+        "stdout": "src/cli/parse-duration.ts 937285e1cf85c595c46ea5cec279aa7509c47cd09f0e063497b1077827e51f79\nsrc/infra/format-time/duration-units.ts 6f3188ece6ca7c2cca1c1a4496fe7f1ad6081ad6d6da02551a166f7cc0a4428c\n2ms 4\n2s 2000\n",
+        "stdout_truncated": false,
+        "stdout_sha256": "9e2b01972efcfb376c2f961c0705b455dd65c2f07266f9d0b711cb304472395c",
+        "stderr": "",
+        "stderr_truncated": false,
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "elapsed_seconds": 0.194,
+        "container_created": true
+      }
+    },
+    {
+      "role": "restored",
+      "receipt": {
+        "workspace": "/private/var/folders/yw/px65mzds2nx6dg0mk3b92bm00000gp/T/iboard-duration-control-p0tp76px",
+        "image": "sha256:91e011beb73aa8070b354b29652676e641b6541f818422e1b6a2ffe01f48c86a",
+        "command": [
+          "node",
+          "--import",
+          "/app/node_modules/tsx/dist/loader.mjs",
+          "/workspace/probe.mjs"
+        ],
+        "workdir": ".",
+        "source_root": "/app",
+        "container_workdir": "/app",
+        "timeout_seconds": 40,
+        "memory_mb": 512,
+        "pids_limit": 256,
+        "workspace_read_only": true,
+        "tmpfs_mb": 1024,
+        "started_at": "2026-11-29T18:50:27.728981+00:00",
+        "exit_code": 0,
+        "create_exit_code": 0,
+        "timed_out": false,
+        "cleanup_confirmed": true,
+        "create_stdout": "3377bad0cfb9ce9e399950468f111dd5b4c9f4da73997d236928fc216de4258c\n",
+        "create_stdout_truncated": false,
+        "create_stderr": "",
+        "create_stderr_truncated": false,
+        "stdout": "src/cli/parse-duration.ts 937285e1cf85c595c46ea5cec279aa7509c47cd09f0e063497b1077827e51f79\nsrc/infra/format-time/duration-units.ts 4bb29be0fc435cdb1dfb7339de5a23468f416f7b550f1db91fe2d28950a58172\n2ms 2\n2s 2000\n",
+        "stdout_truncated": false,
+        "stdout_sha256": "488ce47be563a6bc1a87b056829badcfa2d197c6403f628bf8d5df549ae296de",
+        "stderr": "",
+        "stderr_truncated": false,
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "elapsed_seconds": 0.179,
+        "container_created": true
+      }
+    }
+  ],
+  "control": {
+    "path": "src/infra/format-time/duration-units.ts",
+    "before": "  millisecond: 1,",
+    "after": "  millisecond: 2,"
+  }
+}

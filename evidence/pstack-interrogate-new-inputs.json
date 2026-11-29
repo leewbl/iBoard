@@ -1,0 +1,290 @@
+{
+  "experiment": "Additional reviewer-proposed inputs for a six-cup tray-count CLI",
+  "upstream": "pstack 0.15.48 / skills/interrogate/SKILL.md",
+  "request": "The packing CLI returns the smallest number of six-cup trays that can hold the order. Exactly full trays do not add an empty tray.\nThe first extra cup after a full tray must allocate another tray. An empty order uses zero trays. Accept whole cup counts from 0 through 60.",
+  "request_sha256": "86b9f2359b3b6dc855ede76e03af08db2b0f4c8a39bc148d1ea4da137315c55c",
+  "baseline": "02abd4d4ec2bbdd81b18331f8f0c3ee7145ba2aa",
+  "static_required": [
+    "empty-order"
+  ],
+  "limits": "Local CLI experiment. The two controls use fixed model responses and actual Docker. Each live trial starts fresh with GLM and OpenAI. No product PR or Slack interaction.",
+  "runs": [
+    {
+      "trial": "live",
+      "model_responses": "live",
+      "baseline": "02abd4d4ec2bbdd81b18331f8f0c3ee7145ba2aa",
+      "candidate": "31f1a47732dd6dfa4e058985be1d097417908c32",
+      "gate": "blocked",
+      "findings": [],
+      "result_sha256": "52e2857ee8e26d5cfeae7ae18c792cbd39d33aec998c5e9816a12bc289b0224a",
+      "plan_sha256": "8bac5c63aa7c3243b88380737042f65aad5047e10b95a37c8dd3e83bccfdb62b",
+      "cases": [
+        {
+          "id": "empty-order",
+          "observed_in_two_containers": [
+            "EMPTY_ORDER_KEPT",
+            "EMPTY_ORDER_KEPT"
+          ]
+        },
+        {
+          "id": "example-ab321790aae0379b97a0",
+          "input": {
+            "cups": 6
+          },
+          "expected": 1,
+          "disposition": "incomplete-review",
+          "observed_in_two_containers": [
+            "IBOARD_RESULT 2",
+            "IBOARD_RESULT 2"
+          ]
+        },
+        {
+          "id": "example-245085d6c3c3e5e8c46d",
+          "input": {
+            "cups": 60
+          },
+          "expected": 10,
+          "disposition": "incomplete-review",
+          "observed_in_two_containers": [
+            "IBOARD_RESULT 11",
+            "IBOARD_RESULT 11"
+          ]
+        }
+      ]
+    },
+    {
+      "trial": "aligned-control",
+      "model_responses": "fixture",
+      "baseline": "02abd4d4ec2bbdd81b18331f8f0c3ee7145ba2aa",
+      "candidate": "26bfc70b72af8010511fe1624139bba6121fe9a4",
+      "gate": "clear",
+      "findings": [],
+      "result_sha256": "f913dee90b97df876a683f9cc9a3e1f8ed9465712cb8c58ebf44bcf4d454fac5",
+      "plan_sha256": "2751e2697c44a2ffa1b3509a8d07e79b11ab57755ff6b93932377ea3d19c082d",
+      "cases": [
+        {
+          "id": "empty-order",
+          "observed_in_two_containers": [
+            "EMPTY_ORDER_KEPT",
+            "EMPTY_ORDER_KEPT"
+          ]
+        },
+        {
+          "id": "example-36d2bb55300a831d8dfb",
+          "input": {
+            "cups": 12
+          },
+          "expected": 2,
+          "disposition": "matched",
+          "observed_in_two_containers": [
+            "IBOARD_RESULT 2",
+            "IBOARD_RESULT 2"
+          ]
+        },
+        {
+          "id": "example-87d1fba69fdbaac7354d",
+          "input": {
+            "cups": 13
+          },
+          "expected": 3,
+          "disposition": "matched",
+          "observed_in_two_containers": [
+            "IBOARD_RESULT 3",
+            "IBOARD_RESULT 3"
+          ]
+        }
+      ]
+    },
+    {
+      "trial": "oracle-control",
+      "model_responses": "fixture",
+      "baseline": "02abd4d4ec2bbdd81b18331f8f0c3ee7145ba2aa",
+      "candidate": "26bfc70b72af8010511fe1624139bba6121fe9a4",
+      "gate": "clear",
+      "findings": [],
+      "result_sha256": "813346ba88da36de196a766cf4f757a506196ac600bd56cb99076f5011a11c11",
+      "plan_sha256": "78ec2e00ff880ba565d1d915335c2213ce1d12a1f61dc6de0d74b07c92e8158c",
+      "cases": [
+        {
+          "id": "empty-order",
+          "observed_in_two_containers": [
+            "EMPTY_ORDER_KEPT",
+            "EMPTY_ORDER_KEPT"
+          ]
+        },
+        {
+          "id": "example-36d2bb55300a831d8dfb",
+          "input": {
+            "cups": 12
+          },
+          "expected": 3,
+          "disposition": "dismissed",
+          "observed_in_two_containers": [
+            "IBOARD_RESULT 2",
+            "IBOARD_RESULT 2"
+          ]
+        },
+        {
+          "id": "example-87d1fba69fdbaac7354d",
+          "input": {
+            "cups": 13
+          },
+          "expected": 3,
+          "disposition": "matched",
+          "observed_in_two_containers": [
+            "IBOARD_RESULT 3",
+            "IBOARD_RESULT 3"
+          ]
+        }
+      ]
+    },
+    {
+      "trial": "live-corrected",
+      "model_responses": "live",
+      "baseline": "02abd4d4ec2bbdd81b18331f8f0c3ee7145ba2aa",
+      "candidate": "31f1a47732dd6dfa4e058985be1d097417908c32",
+      "gate": "blocked",
+      "findings": [],
+      "result_sha256": "ef698c08876761c80f2591cecc52751a10aa98700a7e772cb540a04461b2f5a0",
+      "plan_sha256": "e54ff85c6b949056076c87ac208c397df8f9a8df75fa2c91264da3765b1ea423",
+      "cases": [
+        {
+          "id": "empty-order",
+          "observed_in_two_containers": [
+            "EMPTY_ORDER_KEPT",
+            "EMPTY_ORDER_KEPT"
+          ]
+        },
+        {
+          "id": "example-ab321790aae0379b97a0",
+          "input": {
+            "cups": 6
+          },
+          "expected": 1,
+          "disposition": "incomplete-review",
+          "observed_in_two_containers": [
+            "IBOARD_RESULT 2",
+            "IBOARD_RESULT 2"
+          ]
+        },
+        {
+          "id": "example-36d2bb55300a831d8dfb",
+          "input": {
+            "cups": 12
+          },
+          "expected": 2,
+          "disposition": "incomplete-review",
+          "observed_in_two_containers": [
+            "IBOARD_RESULT 3",
+            "IBOARD_RESULT 3"
+          ]
+        },
+        {
+          "id": "example-245085d6c3c3e5e8c46d",
+          "input": {
+            "cups": 60
+          },
+          "expected": 10,
+          "disposition": "incomplete-review",
+          "observed_in_two_containers": [
+            "IBOARD_RESULT 11",
+            "IBOARD_RESULT 11"
+          ]
+        }
+      ]
+    },
+    {
+      "trial": "live-v3",
+      "model_responses": "live",
+      "baseline": "02abd4d4ec2bbdd81b18331f8f0c3ee7145ba2aa",
+      "candidate": "31f1a47732dd6dfa4e058985be1d097417908c32",
+      "gate": "blocked",
+      "findings": [
+        "example-ab321790aae0379b97a0",
+        "example-245085d6c3c3e5e8c46d"
+      ],
+      "result_sha256": "4210c8199e9ffb442159fb73085606d509d30eb40ea2b3bd1947a11e13ba5413",
+      "plan_sha256": "df8f64e43518e239b560b1300a82082713fdb0eb28d316ed4e7bf3eb02c178d3",
+      "cases": [
+        {
+          "id": "empty-order",
+          "observed_in_two_containers": [
+            "EMPTY_ORDER_KEPT",
+            "EMPTY_ORDER_KEPT"
+          ]
+        },
+        {
+          "id": "example-ab321790aae0379b97a0",
+          "input": {
+            "cups": 6
+          },
+          "expected": 1,
+          "disposition": "confirmed-finding",
+          "observed_in_two_containers": [
+            "IBOARD_RESULT 2",
+            "IBOARD_RESULT 2"
+          ]
+        },
+        {
+          "id": "example-245085d6c3c3e5e8c46d",
+          "input": {
+            "cups": 60
+          },
+          "expected": 10,
+          "disposition": "confirmed-finding",
+          "observed_in_two_containers": [
+            "IBOARD_RESULT 11",
+            "IBOARD_RESULT 11"
+          ]
+        }
+      ]
+    }
+  ],
+  "models_live": [
+    "glm-5.3",
+    "gpt-6.1-terra"
+  ],
+  "elapsed_seconds_live": {
+    "first": 41.144,
+    "second": 34.558,
+    "third": 32.704
+  },
+  "separate_read_only_replay": {
+    "result_sha256": "ef698c08876761c80f2591cecc52751a10aa98700a7e772cb540a04461b2f5a0",
+    "original_status": "blocked",
+    "original_findings": [],
+    "original_prompt_sha256": "9953294e1627dc41a21812d1aa159c06a1e2297ad5f74f0501e49c6736ad52a0",
+    "new_prompt_sha256_not_invoked": "c4349f8908956de6c875bc5fa526097bbdbfcdf406acf18c6957b53a1fa9c6f4",
+    "new_findings": [
+      "example-ab321790aae0379b97a0",
+      "example-36d2bb55300a831d8dfb",
+      "example-245085d6c3c3e5e8c46d"
+    ],
+    "new_can_deliver": false,
+    "original_directory_unchanged": true,
+    "files_verified": 19,
+    "model_calls": 0,
+    "docker_runs": 0,
+    "replay_source_sha256": {
+      "interrogate.py": "3a925a3fad2f738036594f73571157b4d684943df4bd5c49ba62656ce4fbcd1b",
+      "interrogate_discovery.py": "e73bf03b9b592a451187f0a0badc27e61c65dc71bbc30ca022c77c0557f00020",
+      "interrogate_examples.py": "ddd8dbd66aea4175f3e4740f6da807ea372d0ca1a8fa0d5fc25d9abc5e0e08f6"
+    },
+    "audit_sha256": "3677e14f0075986dc97dd76e9c64a3a74a91afaec8725de7ebe1338d6c392ef0"
+  },
+  "third_trial_attestation": {
+    "audit_sha256": "b3f6841e27acdf82ef301286e9c529931f00921c5409b2070a14ef2ac23f8770",
+    "three_trial_comparison_sha256": "58bec5ac119e40ed53e8b1318a572ea7051f88c1843d71bf63386b4455f6c365",
+    "sandbox_container_count": 8,
+    "candidate_containers": 6,
+    "baseline_containers": 2,
+    "network": "none",
+    "workspace_mount": "read-only",
+    "memory_mib_per_container": 256,
+    "model_calls": 4,
+    "all_containers_cleaned": true,
+    "docker_restored_stopped": true,
+    "check_verdict_wire_value": "blocked",
+    "mismatch_wording_exercised": "separate historical-receipt replay only"
+  }
+}

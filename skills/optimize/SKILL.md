@@ -33,3 +33,11 @@ For a new explicitly selected task, `python3 -m workbench.start --help` describe
 ## Resume
 
 On restart, inspect the persisted task, budget and branch. Check the current working tree, candidate and remote base. Recreate and verify the isolated environment and refresh any evidence that no longer matches the candidate. An interrupted or exhausted task is not eligible for delivery until limits, criteria, independent verification and the final guard are satisfied. Never discard user work or overwrite unrelated changes.
+
+## Large final reviews
+
+The coordinator enters partitioned review automatically for a large text diff or when the final prompt approaches its input limit. Each read-only call receives part of the original material. It selects a numbered passage or quotes a literal excerpt and identifies the applicable acceptance criteria. The coordinator reconstructs numbered passages from the frozen original, including JSON escapes. The final reviewer has read-only access to the candidate and retained evidence. Each passing criterion must cite an original report or diff and a corresponding reviewed observation. An explicit blocker stops the review.
+
+The task directory contains a `review-packets-*` directory with the ordered manifest, original text parts, per-part model responses and synthesis response. The registered independent review identifies this directory by receipt and digest. Publication rechecks those files against the candidate, criteria and original reports. A task keeps its existing time, iteration and provider limits throughout these calls.
+
+The packet limits are 24,000 characters per part, 128 parts, at most 3,072,000 total characters and a 384,000-byte candidate diff. Private Benny runs and diffs that omit binary content cannot use this route. The baseline reviewer still uses a single call. If an individual run lacks complete retained output or exceeds the per-report checks before final assembly, the task stops and identifies that report for investigation.

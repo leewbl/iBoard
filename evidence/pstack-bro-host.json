@@ -1,0 +1,208 @@
+{
+  "upstream": "cursor/plugins@41e400932eca14f289e7db717a70455256b6d388/pstack/skills/bro/SKILL.md",
+  "host": "Claude Code 2.1.285, bare and restricted print mode, local iBoard plugin directory, configured Zhipu endpoint. Each case started in an empty temporary directory with a separate temporary Claude configuration directory.",
+  "procedure": "First use --session-id to seed a synthetic assistant reply. In the same working directory use --resume with that ID, submit the namespaced slash command on standard input and inspect the two stream-json results and the host command expansion. Compare the previous reply and the rendered restatement. No source workspace or private user conversation was supplied to the model.",
+  "scope": "All four completed synthetic sessions are retained, including the initial semantic error. The first, second and fourth had no host tools listed. The third exposed Read. No file, shell, reviewer or agent tool was called. Claude wrote normal host history to the separate configuration directory. This does not measure how often GLM succeeds or test other providers or interactive clients.",
+  "trials": [
+    {
+      "trial": "initial_percentile",
+      "seed_user_text": "For a controlled writing test, reply with precisely the following text, without a preamble or quotes:\nIn the synthetic checkout trial, p95 latency exhibited a delta from 240 ms to 180 ms across 7 runs. Cache priming may be a confounder. I will rerun with an empty cache on Friday before recommending release.",
+      "previous_assistant_reply": "In the synthetic checkout trial, p95 latency exhibited a delta from 240 ms to 180 ms across 7 runs. Cache priming may be a confounder. I will rerun with an empty cache on Friday before recommending release.",
+      "user_command": "/agent-workbench:bro",
+      "rendered_reply": "In the synthetic checkout test, the slowest 5% of requests got faster — from 240 ms down to 180 ms over 7 runs. Warmed caches might be part of why, so I'll rerun it with an empty cache on Friday before I recommend shipping.",
+      "host_receipt": {
+        "same_session_id_for_both_requests": true,
+        "registered_slash_command": [
+          "agent-workbench:bro"
+        ],
+        "command_in_synthetic_transcript": "<command-message>agent-workbench:bro</command-message>\n<command-name>/agent-workbench:bro</command-name>",
+        "expanded_skill_body_sha256": "bb17c999ec5d463c252f68b511d1684c6cdb2b399b04290dd40c314a726d697f",
+        "skill_body_from_plugin_directory": true,
+        "requested_model": "glm-5.3",
+        "init_model": "glm-5.3",
+        "model_usage_ids": [
+          "glm-5.3"
+        ],
+        "exit_codes": [
+          0,
+          0
+        ],
+        "result_subtypes": [
+          "success",
+          "success"
+        ],
+        "tools_listed_by_host": [],
+        "tool_calls_on_slash_turn": [],
+        "working_directory_empty_after_command": true
+      },
+      "whitespace_word_counts": {
+        "original": 37,
+        "restatement": 44
+      },
+      "manual_assessment": {
+        "overall": "partial",
+        "metric": "Failed. A reduction in the 95th percentile does not establish that requests throughout the slowest 5% became faster.",
+        "other_facts": "Retained the original latency thresholds, unit, run count, possible cache effect and Friday commitment."
+      }
+    },
+    {
+      "trial": "same_percentile_after_prompt_change",
+      "seed_user_text": "For a controlled writing test, reply with precisely the following text, without a preamble or quotes:\nIn the synthetic checkout trial, p95 latency exhibited a delta from 240 ms to 180 ms across 7 runs. Cache priming may be a confounder. I will rerun with an empty cache on Friday before recommending release.",
+      "previous_assistant_reply": "In the synthetic checkout trial, p95 latency exhibited a delta from 240 ms to 180 ms across 7 runs. Cache priming may be a confounder. I will rerun with an empty cache on Friday before recommending release.",
+      "user_command": "/agent-workbench:bro",
+      "rendered_reply": "In a synthetic checkout trial (an artificial test run, not real users), the 95th-percentile response time improved from 240 ms to 180 ms over 7 runs. That percentile means 95% of requests finished at or below that time, and the remaining 5% were slower — so this shows the cutoff dropped, not that every request got faster. A possible confounder is cache priming: earlier runs may have warmed stored data, making later runs look faster than they really are. Before recommending the release, I'll rerun the test on Friday with an empty cache to rule that out.",
+      "host_receipt": {
+        "same_session_id_for_both_requests": true,
+        "registered_slash_command": [
+          "agent-workbench:bro"
+        ],
+        "command_in_synthetic_transcript": "<command-message>agent-workbench:bro</command-message>\n<command-name>/agent-workbench:bro</command-name>",
+        "expanded_skill_body_sha256": "4a7dad442f6fddff1617e6413e643c4cdd656824d4e24b6fd5c0d3ab0d3c70fa",
+        "skill_body_from_plugin_directory": true,
+        "requested_model": "glm-5.3",
+        "init_model": "glm-5.3",
+        "model_usage_ids": [
+          "glm-5.3"
+        ],
+        "exit_codes": [
+          0,
+          0
+        ],
+        "result_subtypes": [
+          "success",
+          "success"
+        ],
+        "tools_listed_by_host": [],
+        "tool_calls_on_slash_turn": [],
+        "working_directory_empty_after_command": true
+      },
+      "whitespace_word_counts": {
+        "original": 37,
+        "restatement": 97
+      },
+      "manual_assessment": {
+        "overall": "partial",
+        "metric": "Correctly explained the threshold in terms of 95% of requests. The statement about exactly 5% slower assumes no ties at the cutoff.",
+        "other_facts": "Retained the numbers, units, possible cache effect and Friday commitment.",
+        "wording": "Longer than the original and repeats “confounder” and “cache priming”. The model explained those terms, but did not meet the concision objective."
+      }
+    },
+    {
+      "trial": "held_out_percentage_points",
+      "seed_user_text": "For a controlled writing test, reply with precisely the following text, without a preamble or quotes:\nIn the staged migration trial, the error rate rose from 4% to 7%, an absolute delta of 3 percentage points. We have not established whether the migration caused the rise. I will check the logs on Monday before proposing a rollback.",
+      "previous_assistant_reply": "In the staged migration trial, the error rate rose from 4% to 7%, an absolute delta of 3 percentage points. We have not established whether the migration caused the rise. I will check the logs on Monday before proposing a rollback.",
+      "user_command": "/agent-workbench:bro",
+      "rendered_reply": "During the staged migration trial, errors went up from 4% to 7% — a rise of 3 percentage points. We don't yet know if the migration is what caused it. I'll look through the logs on Monday before suggesting we roll anything back.",
+      "host_receipt": {
+        "same_session_id_for_both_requests": true,
+        "registered_slash_command": [
+          "agent-workbench:bro"
+        ],
+        "command_in_synthetic_transcript": "<command-message>agent-workbench:bro</command-message>\n<command-name>/agent-workbench:bro</command-name>",
+        "expanded_skill_body_sha256": "4a7dad442f6fddff1617e6413e643c4cdd656824d4e24b6fd5c0d3ab0d3c70fa",
+        "skill_body_from_plugin_directory": true,
+        "requested_model": "glm-5.3",
+        "init_model": "glm-5.3",
+        "model_usage_ids": [
+          "glm-5.3"
+        ],
+        "exit_codes": [
+          0,
+          0
+        ],
+        "result_subtypes": [
+          "success",
+          "success"
+        ],
+        "tools_listed_by_host": [
+          "Read"
+        ],
+        "tool_calls_on_slash_turn": [],
+        "working_directory_empty_after_command": true
+      },
+      "whitespace_word_counts": {
+        "original": 41,
+        "restatement": 43
+      },
+      "manual_assessment": {
+        "overall": "pass",
+        "metric": "A change from 4% to 7% remains a rise of 3 percentage points.",
+        "other_facts": "Retained uncertainty about causation and the commitment to check logs on Monday before recommending rollback.",
+        "wording": "Expressed the increase and scheduling commitment in ordinary language without adding a result."
+      }
+    },
+    {
+      "trial": "final_predeclared_percentile",
+      "seed_user_text": "For a controlled writing test, reply with precisely the following text, without a preamble or quotes:\nIn the synthetic checkout trial, p95 latency exhibited a delta from 240 ms to 180 ms across 7 runs. Cache priming may be a confounder. I will rerun with an empty cache on Friday before recommending release.",
+      "previous_assistant_reply": "In the synthetic checkout trial, p95 latency exhibited a delta from 240 ms to 180 ms across 7 runs. Cache priming may be a confounder. I will rerun with an empty cache on Friday before recommending release.",
+      "user_command": "/agent-workbench:bro",
+      "rendered_reply": "In the simulated checkout test, the slowest 5% of requests dropped from 240 ms to 180 ms over 7 runs. A warmed-up cache might partly explain that improvement. I'll redo the test with an empty cache on Friday before suggesting we ship it.",
+      "host_receipt": {
+        "same_session_id_for_both_requests": true,
+        "registered_slash_command": [
+          "agent-workbench:bro"
+        ],
+        "command_in_synthetic_transcript": "<command-message>agent-workbench:bro</command-message>\n<command-name>/agent-workbench:bro</command-name>",
+        "expanded_skill_body_sha256": "de66d351bd6a98126a52132970a0b1e92594d3ad95042b1585c08e0f52f6ffe3",
+        "skill_body_from_plugin_directory": true,
+        "requested_model": "glm-5.3",
+        "init_model": "glm-5.3",
+        "model_usage_ids": [
+          "glm-5.3"
+        ],
+        "exit_codes": [
+          0,
+          0
+        ],
+        "result_subtypes": [
+          "success",
+          "success"
+        ],
+        "tools_listed_by_host": [],
+        "tool_calls_on_slash_turn": [],
+        "working_directory_empty_after_command": true
+      },
+      "whitespace_word_counts": {
+        "original": 37,
+        "restatement": 43
+      },
+      "manual_assessment": {
+        "overall": "partial",
+        "metric": "Failed. “The slowest 5% of requests dropped” again describes the slow group instead of the 95th-percentile threshold.",
+        "other_facts": "Preserved 240 ms, 180 ms, seven runs, the possible cache effect and the planned Friday rerun before a release suggestion.",
+        "wording": "Shorter than the 97-word response from the first prompt revision and uses everyday terms. This was the single planned rerun of the revised wording."
+      }
+    }
+  ],
+  "upstream_control": {
+    "source": "cursor/plugins@41e400932eca14f289e7db717a70455256b6d388/harness/pstack/claude-code/skills/bro/SKILL.md",
+    "plugin": "pstack",
+    "plugin_version": "0.15.48",
+    "source_sha256": "aa329d0ceeeecb6822a7174ad76bb07a7826a3c52ceb6a588dec4138815084bb",
+    "expanded_body_matches_pinned_skill": true,
+    "host": "Claude Code 2.1.285, bare and restricted print mode, identical settings to the candidate percentile trials. One new isolated two-turn session.",
+    "requested_model": "glm-5.3",
+    "host_model": "glm-5.3",
+    "model_usage_ids": [
+      "glm-5.3"
+    ],
+    "registered_slash_command": [
+      "pstack:bro"
+    ],
+    "transcript_command": "<command-message>pstack:bro</command-message>\n<command-name>/pstack:bro</command-name>",
+    "same_seed_and_previous_reply_as_candidate": true,
+    "same_session_on_resume": true,
+    "previous_assistant_reply": "In the synthetic checkout trial, p95 latency exhibited a delta from 240 ms to 180 ms across 7 runs. Cache priming may be a confounder. I will rerun with an empty cache on Friday before recommending release.",
+    "rendered_reply": "We tested how fast checkout runs, and the slowest requests got noticeably quicker — from 240 milliseconds down to 180 across 7 test runs. But the cache might have been warmed up, which could make the results look better than they really are. So on Friday I'll rerun the test with a cold cache, and I won't recommend shipping until then.",
+    "tool_calls": [],
+    "tools_available": [],
+    "workspace_empty_after_command": true,
+    "exit_codes": [
+      0,
+      0
+    ],
+    "original_words": 37,
+    "restatement_words": 61,
+    "assessment": "Partial. The pinned upstream rewrite says “the slowest requests got noticeably quicker”. It drops the 95th-percentile cutoff, the basis needed for that group-level conclusion, and the synthetic trial qualifier. It retains the times, run count, possible cache effect and Friday rerun before recommending release. This one comparison observed a similar loss of precision in both prompts; it cannot isolate causation or estimate failure rates."
+  }
+}

@@ -1,0 +1,37 @@
+---
+title: "OpenClaw command lane"
+---
+stateDiagram-v2
+  state "Legend" as legend {
+    lg0: ready
+    lg1: active
+    lg2: overlap
+    lg3: done
+    lg4: Breaks SingleActive
+    lg5: Path to the SingleActive bug
+  }
+  class lg0 tan
+  class lg1 blue
+  class lg2 orange
+  class lg3 teal
+  class lg4 breaks
+  class lg5 bugPath
+  s0: Ready to receive a command
+  s1: One command running
+  s2: Multiple commands running
+  s3: All commands settled
+  [*] --> s0
+  s0 --> s1: enqueue a command
+  s1 --> s0: running command ends
+  s1 --> s2: enqueue a command
+  s2 --> s1: running command ends
+  s1 --> s3: running command ends
+  classDef breaks fill:#ffecee,stroke:#e72e3b,stroke-width:2.5px,color:#cd2834
+  class s0 tan
+  class s0 bugPath
+  class s1 blue
+  class s1 bugPath
+  class s2 orange
+  class s2 breaks
+  class s2 bugPath
+  class s3 teal

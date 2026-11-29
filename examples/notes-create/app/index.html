@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Notes</title>
+<style>
+body { margin: 3rem auto; max-width: 35rem; font: 1.125rem/1.6 system-ui, sans-serif; color: #1b2630; }
+nav, form { display: grid; gap: .75rem; } nav { grid-template-columns: 1fr auto auto; align-items: center; }
+button, input, textarea { font: inherit; } label { display: grid; } a { color: #234f82; }
+dialog { box-sizing: border-box; width: min(34rem, 90vw); max-height: 85vh; padding: 1.5rem; }
+dialog::backdrop { background: #14233370; }
+dialog h2 { margin-top: 0; } dialog label { display: block; } dialog li p { margin: 0; }
+</style>
+<nav><a href="#all">All notes</a><button id="search">Search</button><button id="new-note">New note</button></nav>
+<main><h1>All notes</h1><ul></ul></main>
+<dialog aria-labelledby="search-heading">
+  <h2 id="search-heading">Search notes</h2>
+  <input type="search" aria-label="Search notes" autocomplete="off" autofocus>
+  <button id="clear-search">Clear search</button>
+  <label><input type="checkbox" id="archived"> Include archived</label>
+  <div id="matches"></div>
+  <button id="close-search">Close search</button>
+</dialog>
+<template><form aria-label="Note editor"><label>Title<input name="title"></label>
+<label>Body<textarea name="body"></textarea></label><button disabled>Save note</button>
+<button type="button">Cancel</button></form></template>
+<script type="module">
+const main = document.querySelector('main');
+const notes = async () => {
+  const response = await fetch('/notes');
+  if (!response.ok) throw Error('Notes unavailable');
+  return response.json();
+};
+function heading(text) { const h = document.createElement('h1'); h.textContent = text; return h; }
+async function list() {
+  const ul = document.createElement('ul');
+  let rows;
+  try { rows = await notes(); }
+  catch { main.replaceChildren(heading('All notes'), 'Notes unavailable'); return; }
+  for (const note of rows) {
+    const link = document.createElement('a'); link.href = '#note-' + note.id; link.textContent = note.title;
+    link.onclick = async e => { e.preventDefault(); const fresh = (await notes()).find(row => row.id === note.id); editor(fresh); };
+    const li = document.createElement('li'); li.append(link); ul.append(li);
+  }
+  main.replaceChildren(heading('All notes'), ul);
+}
+function editor(note, saved = false) {
+  const form = document.querySelector('template').content.firstElementChild.cloneNode(true);
+  const title = form.elements.title, body = form.elements.body, save = form.querySelector('button');
+  title.value = note?.title ?? ''; body.value = note?.body ?? '';
+  form.oninput = () => { save.disabled = !title.value.trim() || Boolean(note); };
+  form.querySelector('[type=button]').onclick = list;
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const response = await fetch('/notes', { method: 'POST', body: JSON.stringify({title: title.value, body: body.value}) });
+    if (!response.ok) throw Error('Could not save note');
+    editor(await response.json(), true);
+  };
+  main.replaceChildren(heading(note?.title ?? 'New note'), form);
+  if (saved) { const status = document.createElement('p'); status.setAttribute('role', 'status'); status.textContent = 'Note saved'; main.prepend(status); }
+  title.focus();
+}
+const dialog = document.querySelector('dialog');
+const query = dialog.querySelector('[type=search]');
+const archived = dialog.querySelector('#archived');
+const matches = dialog.querySelector('#matches');
+let timer;
+let request = 0;
+
+function showStatus(text) {
+  const status = document.createElement('p');
+  status.setAttribute('role', 'status');
+  status.setAttribute('aria-label', text);
+  status.textContent = text;
+  matches.replaceChildren(status);
+}
+
+function showResults(rows, term) {
+  if (term && !rows.length) { showStatus('No matching notes'); return; }
+  const ul = document.createElement('ul');
+  ul.setAttribute('aria-label', term ? 'Search results' : 'Recent notes');
+  for (const note of rows) {
+    const li = document.createElement('li');
+    const link = document.createElement('a');
+    link.href = '#note-' + note.id;
+    link.textContent = note.title;
+    link.onclick = event => { event.preventDefault(); dialog.close(); editor(note); };
+    li.append(link);
+    const index = term ? note.body.toLowerCase().indexOf(term.toLowerCase()) : -1;
+    if (index >= 0) {
+      const start = Math.max(0, index - 30), end = Math.min(note.body.length, index + term.length + 60);
+      const excerpt = document.createElement('p');
+      excerpt.textContent = (start ? '…' : '') + note.body.slice(start, end) + (end < note.body.length ? '…' : '');
+      li.append(excerpt);
+    }
+    ul.append(li);
+  }
+  if (term) matches.replaceChildren(ul);
+  else {
+    const recent = document.createElement('section');
+    recent.setAttribute('aria-label', 'Recent notes');
+    const title = document.createElement('h3');
+    title.textContent = 'Recent notes';
+    recent.append(title, rows.length ? ul : 'No recent notes');
+    matches.replaceChildren(recent);
+  }
+}
+
+function updateSearch(delay = 0) {
+  clearTimeout(timer);
+  const current = ++request;
+  const term = query.value.trim();
+  const params = new URLSearchParams({ q: term, includeArchived: archived.checked });
+  showStatus('Searching');
+  timer = setTimeout(async () => {
+    try {
+      const response = await fetch('/search?' + params);
+      if (!response.ok) throw Error('Search unavailable');
+      const rows = await response.json();
+      if (dialog.open && current === request) showResults(rows, term);
+    } catch {
+      if (dialog.open && current === request) showStatus('Search unavailable');
+    }
+  }, delay);
+}
+
+function openSearch() {
+  if (dialog.open) return;
+  query.value = '';
+  archived.checked = false;
+  dialog.showModal();
+  query.focus();
+  updateSearch();
+}
+document.querySelector('#search').onclick = openSearch;
+document.querySelector('#close-search').onclick = () => dialog.close();
+document.querySelector('#clear-search').onclick = () => { query.value = ''; query.focus(); updateSearch(); };
+query.oninput = () => updateSearch(120);
+archived.onchange = () => updateSearch();
+document.querySelector('#new-note').onclick = () => editor();
+document.querySelector('nav a').onclick = e => { e.preventDefault(); list(); };
+document.addEventListener('keydown', e => {
+  if (dialog.open || e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input,textarea,[contenteditable]')) return;
+  if (e.key === '/') { e.preventDefault(); openSearch(); }
+  else if (e.key === 'n') { e.preventDefault(); editor(); }
+});
+await list();
+</script></html>

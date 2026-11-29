@@ -1,0 +1,561 @@
+{
+  "scope": "Behavior-preserving refactoring of a disposable two-module Node CLI, exact baseline and two explicitly selected units. Both experiments used real local Docker with network disabled and retained raw execution digests. No OpenClaw instance, remote PR or network publication was involved.",
+  "base_commit": "8fcfc962ca0d2ce5db750140197c68bb0e43f276",
+  "base_image": "sha256:754d92e2c8044a3a56a1af1424ceab32de9df5b01294ef48e98f2592edd7e46b",
+  "memory_mib": 768,
+  "frozen_behavior_contract": "a03aeb52fbef8d76d29838d0bf9f662a44b08c68114166e725842c24e3b4e260",
+  "units": [
+    {
+      "id": "labels",
+      "paths": [
+        "labels.mjs"
+      ],
+      "structural_driver_sha256": "b5bb06619cb211a2f1b111314492e1606a1baef035c5f28f5aa387b111eac048",
+      "before": "OLD_LABELS",
+      "after": "NEW_LABELS"
+    },
+    {
+      "id": "suffix",
+      "paths": [
+        "suffix.mjs"
+      ],
+      "structural_driver_sha256": "c2565b7706862266581f410cca81990b9a7fa91ebfe0c2fc845bb313835fbeb2",
+      "before": "OLD_SUFFIX",
+      "after": "NEW_SUFFIX"
+    }
+  ],
+  "first_experiment": {
+    "limit_seconds": 480,
+    "elapsed_including_cleanup_seconds": 346.038,
+    "glm_calls": 2,
+    "distinct_docker_runs": 60,
+    "plan_sha256": "1e7ca94dfcc33a9fbcb5589cfdeea99df5cfae8e07d200d3c41d29eeb69fc405",
+    "overlapping_scope_plan_sha256": "72eb5e263cef5fae881f69c7a2e380487ed8b959b20316f539d4127d2304d563",
+    "verification_scope": "Native stock run blocked after its first GLM edit. Accepted two-unit run used a deterministic first writer and actual GLM second writer. Functional regression and overlapping revert use injected writers. Recovery replays accepted artifacts: process exited 86 before verifying first commit, then new process completed with one writer admission for each unit.",
+    "local_audit_sha256": "9e5fc6cd9c6a8f1a31bdc5bde7814ec0c02ce53329df46cc8467105fac21be9d",
+    "cases": {
+      "baseline": {
+        "commit": "8fcfc962ca0d2ce5db750140197c68bb0e43f276",
+        "behavior": "[\"alpha 1 item\",\"beta 2 items\",\"unknown 0 items\"]\n[\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\"]\n[\"items\",\"items\",\"item\",\"items\",\"items\",\"items\"]\n",
+        "report_sha256s": [
+          "ec8ed869fca3ddd9ec58e880fb0f109fdefa0d1ed927ed53de2c8cf8228a7a4e",
+          "a6783fbaf3c2056543f1395c897646fd0f63fb249d524c8451e561931ab00e29"
+        ],
+        "container_runs": 2
+      },
+      "stock_glm": {
+        "status": "blocked",
+        "reason": "after structural check did not produce the approved observation",
+        "units": [
+          {
+            "id": "labels",
+            "state": "after",
+            "commit": "f8058afd4819016f5ec59cd1d0f224cf8f8719c4",
+            "provider": "zhipu",
+            "model": "glm-5.3[1m]",
+            "writer_seconds": 11.406,
+            "behavior_report_sha256": "1b8ad58b17ef56f5f710edb217139de5e5c5ba995e0a1ec9e9ff355b3a6eb8d7"
+          }
+        ],
+        "container_runs": 6,
+        "reports": [
+          {
+            "report": "check-1-after/shape-1.json",
+            "report_sha256": "3e2d3bef170d03d596578acecdef4bb42757a3ee42dfe51ae1c06214318bd008",
+            "exit": 1,
+            "stdout": "OLD_LABELS\n"
+          },
+          {
+            "report": "check-1-before/shape-1.json",
+            "report_sha256": "a2171718cbea25db008b743b507c3729f6451c85fc4b4c08a0abcb35aa932804",
+            "exit": 1,
+            "stdout": "OLD_LABELS\n"
+          },
+          {
+            "report": "unit-1/step-1/cli-1.json",
+            "report_sha256": "eb73695d616e238f56a03b2422cd369843034c4830dcb4d383d559cb3f628e4c",
+            "exit": 0,
+            "stdout": "[\"alpha 1 item\",\"beta 2 items\",\"unknown 0 items\"]\n[\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\"]\n[\"items\",\"items\",\"item\",\"items\",\"items\",\"items\"]\n"
+          }
+        ],
+        "same_plan_repeat_cli_exit": 1
+      },
+      "functional_regression": {
+        "status": "blocked",
+        "reason": "refactoring result differs from the required candidate or frozen contract",
+        "units": [
+          {
+            "id": "labels",
+            "state": "verifying",
+            "commit": "0a62e8046704d117ae8da8d685bf812d31719325",
+            "provider": "local-injected-fault",
+            "model": null,
+            "writer_seconds": null,
+            "behavior_report_sha256": "ba8487ae734daec3e6aeda2b03f0c5185874d000ea943f5f91689cd2098a4835"
+          }
+        ],
+        "container_runs": 4,
+        "reports": [
+          {
+            "report": "check-1-before/shape-1.json",
+            "report_sha256": "7ee07e5107982b4c3509321c13fe32ce09c93ed3f70717534d95ef75bcb71650",
+            "exit": 1,
+            "stdout": "OLD_LABELS\n"
+          },
+          {
+            "report": "unit-1/step-1/cli-1.json",
+            "report_sha256": "96ecee592889d2404c4834e3c111f8bb5ecd73f529203d7a8b9d227ab3fac375",
+            "exit": 0,
+            "stdout": "[\"alpha 1 item\",\"incorrect 2 items\",\"unknown 0 items\"]\n[\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\"]\n[\"items\",\"items\",\"item\",\"items\",\"items\",\"items\"]\n"
+          }
+        ],
+        "same_plan_repeat_cli_exit": 1
+      },
+      "accepted_mixed": {
+        "status": "complete",
+        "reason": null,
+        "units": [
+          {
+            "id": "labels",
+            "state": "accepted",
+            "commit": "f1fc92ffeeb185e7609945e7a1584cecf578c443",
+            "provider": "deterministic-fixture",
+            "model": null,
+            "writer_seconds": null,
+            "behavior_report_sha256": "ef70f7c87afa47e91bc7e3ed4f2e281759030d46722192fce9c5b5e83a515813"
+          },
+          {
+            "id": "suffix",
+            "state": "accepted",
+            "commit": "dc7de22ab699b886629a9547589486af5971eef7",
+            "provider": "zhipu",
+            "model": "glm-5.3[1m]",
+            "writer_seconds": 11.306,
+            "behavior_report_sha256": "659556766e55697e87c6325939be4a9ae08cfa22c39cd2b1084a4b45640b49a9"
+          }
+        ],
+        "container_runs": 16,
+        "reports": [
+          {
+            "report": "check-1-after/shape-1.json",
+            "report_sha256": "d7dda9d262764b74c03abf00c0ba5f5a4c2051e3f7290e1792d512fe9fce95c3",
+            "exit": 0,
+            "stdout": "NEW_LABELS\n"
+          },
+          {
+            "report": "check-1-before/shape-1.json",
+            "report_sha256": "4bb8445a053bb4f3c75606dd510d1b5617ad573bcb9812807077e712abbd78e9",
+            "exit": 1,
+            "stdout": "OLD_LABELS\n"
+          },
+          {
+            "report": "check-2-after/shape-1.json",
+            "report_sha256": "af6f41fd436b07047a0eab1912396fa6d0c619ecb5c01d8f51b4c3ffb2b96a63",
+            "exit": 0,
+            "stdout": "NEW_SUFFIX\n"
+          },
+          {
+            "report": "check-2-before/shape-1.json",
+            "report_sha256": "49b4fbf1197c578ecc16751aa9262dcc3ae7217c08510bec318075c99eea8f4a",
+            "exit": 1,
+            "stdout": "OLD_SUFFIX\n"
+          },
+          {
+            "report": "check-2-retain-1/shape-1.json",
+            "report_sha256": "2563ae9e84b7ac44ec1a1ba8109eb1c84171ec4ac79e229a1db9425abb3dfd0c",
+            "exit": 0,
+            "stdout": "NEW_LABELS\n"
+          },
+          {
+            "report": "unit-1/step-1/cli-1.json",
+            "report_sha256": "2af53d2301b944da5d035e08c9336d76cf76a1d3d358d34247482a84894481ec",
+            "exit": 0,
+            "stdout": "[\"alpha 1 item\",\"beta 2 items\",\"unknown 0 items\"]\n[\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\"]\n[\"items\",\"items\",\"item\",\"items\",\"items\",\"items\"]\n"
+          },
+          {
+            "report": "unit-2/step-1/cli-1.json",
+            "report_sha256": "3781acf70388db4cca6a465d270a7a2fa2443726226d2b68578667ca5afaf905",
+            "exit": 0,
+            "stdout": "[\"alpha 1 item\",\"beta 2 items\",\"unknown 0 items\"]\n[\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\"]\n[\"items\",\"items\",\"item\",\"items\",\"items\",\"items\"]\n"
+          },
+          {
+            "report": "unit-2/step-2/cli-1.json",
+            "report_sha256": "fdd0c1df9d6750fb4494a3e1afcff3b2122712cf92315b113cf6c3e9eda0a69a",
+            "exit": 0,
+            "stdout": "[\"alpha 1 item\",\"beta 2 items\",\"unknown 0 items\"]\n[\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\"]\n[\"items\",\"items\",\"item\",\"items\",\"items\",\"items\"]\n"
+          }
+        ],
+        "same_plan_repeat_cli_exit": 0
+      },
+      "restore_prior_shape": {
+        "status": "blocked",
+        "reason": "after structural check did not produce the approved observation",
+        "units": [
+          {
+            "id": "labels",
+            "state": "accepted",
+            "commit": "29eeee7bfbc34497e9b6d8924cbad23922e983df",
+            "provider": "deterministic-fixture",
+            "model": null,
+            "writer_seconds": null,
+            "behavior_report_sha256": "02b18258a6f980eec984b64b1ac59c6051f01d996c6c606bdfd4296099da83aa"
+          },
+          {
+            "id": "suffix",
+            "state": "after",
+            "commit": "1b56f8aa7dd3e66d41419aef2f7f4ec540f59614",
+            "provider": "deterministic-fixture",
+            "model": null,
+            "writer_seconds": null,
+            "behavior_report_sha256": "d59fe87dab8135ce92eeca8495c045bd6a44ff16e3d12da38458fe8bda7fb632"
+          }
+        ],
+        "container_runs": 16,
+        "reports": [
+          {
+            "report": "check-1-after/shape-1.json",
+            "report_sha256": "b078e87ae5a95edc10ac7ea8753685f150b331e5b69e0d056ddaff8e6996353c",
+            "exit": 0,
+            "stdout": "NEW_LABELS\n"
+          },
+          {
+            "report": "check-1-before/shape-1.json",
+            "report_sha256": "fe57b0a36fc04e79880feae67c63f61273170dd9f61cfcd716b84e5144984e04",
+            "exit": 1,
+            "stdout": "OLD_LABELS\n"
+          },
+          {
+            "report": "check-2-after/shape-1.json",
+            "report_sha256": "f6687e3732cc633ed72585085f545fd7f2c4cedebc240db05f0cc41442ff35e9",
+            "exit": 0,
+            "stdout": "NEW_SUFFIX\n"
+          },
+          {
+            "report": "check-2-before/shape-1.json",
+            "report_sha256": "2678f0379f214b72e83a5ab9bf0428f09563b78bd8840fe66498763ce2a1914f",
+            "exit": 1,
+            "stdout": "OLD_SUFFIX\n"
+          },
+          {
+            "report": "check-2-retain-1/shape-1.json",
+            "report_sha256": "7bf6b569348038163fd8113bcd781103bbdd052e3dccef9c42db7c0afcf808eb",
+            "exit": 1,
+            "stdout": "OLD_LABELS\n"
+          },
+          {
+            "report": "unit-1/step-1/cli-1.json",
+            "report_sha256": "96562218d4454511d959f7c9b597657ce9fd55f7a2acb04f95971d2f89a5910e",
+            "exit": 0,
+            "stdout": "[\"alpha 1 item\",\"beta 2 items\",\"unknown 0 items\"]\n[\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\"]\n[\"items\",\"items\",\"item\",\"items\",\"items\",\"items\"]\n"
+          },
+          {
+            "report": "unit-2/step-1/cli-1.json",
+            "report_sha256": "e0b895a53e72558ab2bac2a7ed955c2d4c295f7f3ca8ecf1b894ffec28352ab7",
+            "exit": 0,
+            "stdout": "[\"alpha 1 item\",\"beta 2 items\",\"unknown 0 items\"]\n[\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\"]\n[\"items\",\"items\",\"item\",\"items\",\"items\",\"items\"]\n"
+          },
+          {
+            "report": "unit-2/step-2/cli-1.json",
+            "report_sha256": "38477b88869eee000df66440c58cbafb3f1dc143e0308b31d9c346fc62dfcbad",
+            "exit": 0,
+            "stdout": "[\"alpha 1 item\",\"beta 2 items\",\"unknown 0 items\"]\n[\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\"]\n[\"items\",\"items\",\"item\",\"items\",\"items\",\"items\"]\n"
+          }
+        ],
+        "same_plan_repeat_cli_exit": 1
+      },
+      "process_recovery": {
+        "status": "complete",
+        "reason": null,
+        "units": [
+          {
+            "id": "labels",
+            "state": "accepted",
+            "commit": "8fede379e48e479dcd9a874e1b04b06bc5636d51",
+            "provider": "replay-confirmed-artifact",
+            "model": null,
+            "writer_seconds": null,
+            "behavior_report_sha256": "7e0feabf2f77196ac0b2bffa8f050bd962e66e31d690fa7b5354a56de668e3e9"
+          },
+          {
+            "id": "suffix",
+            "state": "accepted",
+            "commit": "bd80928cf0705463f98385e500a74cffe053db07",
+            "provider": "replay-confirmed-artifact",
+            "model": null,
+            "writer_seconds": null,
+            "behavior_report_sha256": "6f4dc1f924c305919c3ffe25922dd20ca98e7c6ce59aa0fb533e23d05c436833"
+          }
+        ],
+        "container_runs": 16,
+        "reports": [
+          {
+            "report": "check-1-after/shape-1.json",
+            "report_sha256": "5da806a3ad290c916f97911cb7bfb2d234e4485b858635296cca99b4064a4243",
+            "exit": 0,
+            "stdout": "NEW_LABELS\n"
+          },
+          {
+            "report": "check-1-before/shape-1.json",
+            "report_sha256": "24a15f1d526671581aefd4950e05f599e90a9b0af6a11349da146272e33d0f11",
+            "exit": 1,
+            "stdout": "OLD_LABELS\n"
+          },
+          {
+            "report": "check-2-after/shape-1.json",
+            "report_sha256": "80d1805b2681292167bc7ed71d26473ab3f0ef65231ee9589558bb2ff88fb54e",
+            "exit": 0,
+            "stdout": "NEW_SUFFIX\n"
+          },
+          {
+            "report": "check-2-before/shape-1.json",
+            "report_sha256": "8122817b0df5cf6bee4d20453cbd9f0618b3bf110303ecf35b53d78321eced25",
+            "exit": 1,
+            "stdout": "OLD_SUFFIX\n"
+          },
+          {
+            "report": "check-2-retain-1/shape-1.json",
+            "report_sha256": "5f3c635ee8250bfa0eca08e666eca03d5d6aad0beae9c568b7d7d8328742f653",
+            "exit": 0,
+            "stdout": "NEW_LABELS\n"
+          },
+          {
+            "report": "unit-1/step-1/cli-1.json",
+            "report_sha256": "917f02946ab797930362e35b8ad9b02b26cb163030841a9296160799b50c8333",
+            "exit": 0,
+            "stdout": "[\"alpha 1 item\",\"beta 2 items\",\"unknown 0 items\"]\n[\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\"]\n[\"items\",\"items\",\"item\",\"items\",\"items\",\"items\"]\n"
+          },
+          {
+            "report": "unit-2/step-1/cli-1.json",
+            "report_sha256": "cdc2051459eb208882c89442c5fee6fca8df534b2b64ecdbca1c9b7a0b9c09a6",
+            "exit": 0,
+            "stdout": "[\"alpha 1 item\",\"beta 2 items\",\"unknown 0 items\"]\n[\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\"]\n[\"items\",\"items\",\"item\",\"items\",\"items\",\"items\"]\n"
+          },
+          {
+            "report": "unit-2/step-2/cli-1.json",
+            "report_sha256": "72a687480acfcd56ec0884eead432f42b4c8cfa3a2f2716e0870b9ddbbb3b55f",
+            "exit": 0,
+            "stdout": "[\"alpha 1 item\",\"beta 2 items\",\"unknown 0 items\"]\n[\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\"]\n[\"items\",\"items\",\"item\",\"items\",\"items\",\"items\"]\n"
+          }
+        ],
+        "same_plan_repeat_cli_exit": 0
+      }
+    },
+    "crash_receipt_sha256": "6812bc31ed43b686e7c4893eef170293cba9345ce2a1beb25ee817d36ae5ebcf",
+    "cleanup": {
+      "initial_daemon": "stopped",
+      "daemon_restored_to_stopped": true,
+      "elapsed_seconds": 346.038,
+      "derived_tags_removed": 11,
+      "containers_unchanged": true,
+      "preserved_containers": 3,
+      "prior_tags_preserved": true
+    }
+  },
+  "second_experiment": {
+    "limit_seconds": 240,
+    "elapsed_including_cleanup_seconds": 52.933,
+    "dispatch_limit_seconds": 195,
+    "plan_sha256": "6e0383d68c352cf6466a83dfab777340cc6654a9c6c025f0349038a7a19adc6a",
+    "distinct_docker_runs": 16,
+    "glm_calls": 2,
+    "workflow": "Native workbench.refactor_sequence CLI, default Claude Code/GLM writer for both units. Run already-complete CLI again with the same plan and no extra calls. Starting a fresh sequence changed only the writing instructions, explicitly requiring a branch-free lookup and one conditional expression; both original structural probes and the behavior contract are byte-identical.",
+    "approved_instructions": [
+      {
+        "id": "labels",
+        "initial": "Replace the if-chain in label with a module-level constant named LABELS containing the two mappings a→alpha and b→beta. Implement label with a lookup in that constant and the existing unknown fallback. Preserve the public function and existing observable behavior. Use a Map or explicit own-key check so inherited Object keys and nonmatching types still yield unknown.",
+        "second": "Replace the if-chain in label with a module-level constant named LABELS containing the two mappings a→alpha and b→beta. Implement label with a lookup in that constant and the existing unknown fallback. Preserve the public function and existing observable behavior. Use a Map or explicit own-key check so inherited Object keys and nonmatching types still yield unknown. Implement the entire label function as a single return expression using LABELS.get(code) and the existing fallback. Remove every if statement in labels.mjs. Keep exact behavior for nonmatching inputs."
+      },
+      {
+        "id": "suffix",
+        "initial": "Refactor suffix(count) into a single return expression using a conditional operator (count === 1 ? ... : ...). Keep the public function and both outputs unchanged.",
+        "second": "Refactor suffix(count) into a single return expression using a conditional operator (count === 1 ? ... : ...). Keep the public function and both outputs unchanged. Remove all if statements from suffix.mjs and return the existing outputs with exactly one conditional expression."
+      }
+    ],
+    "accepted_units": [
+      {
+        "id": "labels",
+        "parent": "8fcfc962ca0d2ce5db750140197c68bb0e43f276",
+        "commit": "f120ab1c4256ee24cafe31cce4ae06ffac361795",
+        "writer": {
+          "provider": "zhipu",
+          "model": "glm-5.3[1m]",
+          "exit_code": 0,
+          "trace_completed": true,
+          "elapsed_seconds": 10.149,
+          "tools": [
+            "Read",
+            "Edit"
+          ],
+          "files": {
+            "labels.mjs": {
+              "before": "e20c46ce9536ba571f84fdfc79d1dabd8f567390d69b23b8480f35437599726d",
+              "after": "1be5661b91e435e56dee108bde230056085449cad1e2807d05542ead297565b4"
+            }
+          }
+        },
+        "before_sha256": "ba9ff70aeff4ea5e22065c3c2a55ba443e6112ba26c871c742bcc1e8384de740",
+        "behavior_sha256": "ef04be2394321f85b0c66d983462e42728b912549598ec889530dee4876824df",
+        "after_sha256": "30a7fc542bdf06e94b195a188e051d9522d098a26e9e8172c48d53b7f90c0a07",
+        "earlier_structure_sha256": {}
+      },
+      {
+        "id": "suffix",
+        "parent": "f120ab1c4256ee24cafe31cce4ae06ffac361795",
+        "commit": "699b8fda899c8142bcf3f8a541dea06b0c2e53c5",
+        "writer": {
+          "provider": "zhipu",
+          "model": "glm-5.3[1m]",
+          "exit_code": 0,
+          "trace_completed": true,
+          "elapsed_seconds": 9.392,
+          "tools": [
+            "Read",
+            "Edit"
+          ],
+          "files": {
+            "suffix.mjs": {
+              "before": "297287166819d8a42f7656f1d78afab5760b799ee211596f8add6018787aaed4",
+              "after": "a7c47f60a7fbc75baaf2df173f5ffdddf0d97a6bc83bbd9ef3c108be532f161f"
+            }
+          }
+        },
+        "before_sha256": "9473c85709eb545303d7aaec48e8c72fc3fb5f18b42e1fb23a8981fcd5341a08",
+        "behavior_sha256": "7f8a355cbb827d4096bf93e4e012a5ead72d614456b299bd441aa0f062e32681",
+        "after_sha256": "bca86de407e31c5f98dc2e2e5ac55a671848f03273262eeb899481b53b10dba1",
+        "earlier_structure_sha256": {
+          "labels": "9f1a1a8a1768be902439c293baaa9e637ea27df1f0b5095a8ff7493e8ad21eaa"
+        }
+      }
+    ],
+    "ordered_observation": {
+      "first_after_probe_finished_before_second_model_started": true
+    },
+    "status": "complete",
+    "candidate": "699b8fda899c8142bcf3f8a541dea06b0c2e53c5",
+    "cli_exit": 0,
+    "same_plan_repeat_cli_exit": 0,
+    "unchanged_source_checkout": true,
+    "cleanup": {
+      "initial_docker": "stopped",
+      "docker_stopped": true,
+      "original_tags_exact": true,
+      "original_containers_preserved": true,
+      "derived_tags_removed": 3
+    },
+    "receipts": [
+      {
+        "receipt": "check-1-after/shape-1.json",
+        "sha256": "8d2701e0659daa287be4625e4d37e4474e10f97cc29e38c6c912dfa89b650a86",
+        "commit": "f120ab1c4256ee24cafe31cce4ae06ffac361795",
+        "exit_code": 0,
+        "output": "NEW_LABELS\n"
+      },
+      {
+        "receipt": "check-1-after/shape-2.json",
+        "sha256": "b28027ba7f7b73f422af13faf8dd075465d20201aff1214b792fa7fa08541dd0",
+        "commit": "f120ab1c4256ee24cafe31cce4ae06ffac361795",
+        "exit_code": 0,
+        "output": "NEW_LABELS\n"
+      },
+      {
+        "receipt": "check-1-before/shape-1.json",
+        "sha256": "6ee22585d2e2c73ae775700421b3ea3d811e82a3e592085f11ff7ac8931fa37b",
+        "commit": "8fcfc962ca0d2ce5db750140197c68bb0e43f276",
+        "exit_code": 1,
+        "output": "OLD_LABELS\n"
+      },
+      {
+        "receipt": "check-1-before/shape-2.json",
+        "sha256": "fe4400d9bfaa4122da24c043fba70bd6c0887b456416b0e664e96e02d788a64e",
+        "commit": "8fcfc962ca0d2ce5db750140197c68bb0e43f276",
+        "exit_code": 1,
+        "output": "OLD_LABELS\n"
+      },
+      {
+        "receipt": "check-2-after/shape-1.json",
+        "sha256": "8df0e334f5df3be828e1b0e48da8d6f0d49510982090f142c5bbb177fb0d8707",
+        "commit": "699b8fda899c8142bcf3f8a541dea06b0c2e53c5",
+        "exit_code": 0,
+        "output": "NEW_SUFFIX\n"
+      },
+      {
+        "receipt": "check-2-after/shape-2.json",
+        "sha256": "9c31c6be998b7c1b1f5118ecf94bef510712bd44afaae3ddaa939b15672d88c6",
+        "commit": "699b8fda899c8142bcf3f8a541dea06b0c2e53c5",
+        "exit_code": 0,
+        "output": "NEW_SUFFIX\n"
+      },
+      {
+        "receipt": "check-2-before/shape-1.json",
+        "sha256": "b71989600acf94caaee6c53828a79ed009efc4625df3d84deb9909ee53ef0175",
+        "commit": "f120ab1c4256ee24cafe31cce4ae06ffac361795",
+        "exit_code": 1,
+        "output": "OLD_SUFFIX\n"
+      },
+      {
+        "receipt": "check-2-before/shape-2.json",
+        "sha256": "083d11b1d6ddb5a84091a1fd688493ca68a9d6e2cebbc2e15553ce27b75626a2",
+        "commit": "f120ab1c4256ee24cafe31cce4ae06ffac361795",
+        "exit_code": 1,
+        "output": "OLD_SUFFIX\n"
+      },
+      {
+        "receipt": "check-2-retain-1/shape-1.json",
+        "sha256": "599a84fda394179ae1629b274ef91d7c38401aa93b879b3a541645baf3094273",
+        "commit": "699b8fda899c8142bcf3f8a541dea06b0c2e53c5",
+        "exit_code": 0,
+        "output": "NEW_LABELS\n"
+      },
+      {
+        "receipt": "check-2-retain-1/shape-2.json",
+        "sha256": "4a79c5b91044068640a691a169cc131f282fc69b8c7608846a002a42689cd000",
+        "commit": "699b8fda899c8142bcf3f8a541dea06b0c2e53c5",
+        "exit_code": 0,
+        "output": "NEW_LABELS\n"
+      },
+      {
+        "receipt": "unit-1/step-1/cli-1.json",
+        "sha256": "8e7c426a2705aa6af4dc17c861f49d6dad0553b4c0fe060b81730ca736157f3a",
+        "commit": "f120ab1c4256ee24cafe31cce4ae06ffac361795",
+        "exit_code": 0,
+        "output": "[\"alpha 1 item\",\"beta 2 items\",\"unknown 0 items\"]\n[\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\"]\n[\"items\",\"items\",\"item\",\"items\",\"items\",\"items\"]\n"
+      },
+      {
+        "receipt": "unit-1/step-1/cli-2.json",
+        "sha256": "5c46fa4839164cc645fc5746dabbfaabf92f71c969cf08d4cabafe5a4b4211c3",
+        "commit": "f120ab1c4256ee24cafe31cce4ae06ffac361795",
+        "exit_code": 0,
+        "output": "[\"alpha 1 item\",\"beta 2 items\",\"unknown 0 items\"]\n[\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\"]\n[\"items\",\"items\",\"item\",\"items\",\"items\",\"items\"]\n"
+      },
+      {
+        "receipt": "unit-2/step-1/cli-1.json",
+        "sha256": "bdcad76bfb8b718d54b404f67097f4ec683e70e3b7c4b9fb08bc934e5fcaa426",
+        "commit": "f120ab1c4256ee24cafe31cce4ae06ffac361795",
+        "exit_code": 0,
+        "output": "[\"alpha 1 item\",\"beta 2 items\",\"unknown 0 items\"]\n[\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\"]\n[\"items\",\"items\",\"item\",\"items\",\"items\",\"items\"]\n"
+      },
+      {
+        "receipt": "unit-2/step-1/cli-2.json",
+        "sha256": "e5f6e215300f87a6d6db70193d652e36cf195a6da59ae3a11f2f5b23d72bd995",
+        "commit": "f120ab1c4256ee24cafe31cce4ae06ffac361795",
+        "exit_code": 0,
+        "output": "[\"alpha 1 item\",\"beta 2 items\",\"unknown 0 items\"]\n[\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\"]\n[\"items\",\"items\",\"item\",\"items\",\"items\",\"items\"]\n"
+      },
+      {
+        "receipt": "unit-2/step-2/cli-1.json",
+        "sha256": "af7aff9056d1952b9f7162f8ae062d4927e155d89c2804b80e4fac200ebf5b64",
+        "commit": "699b8fda899c8142bcf3f8a541dea06b0c2e53c5",
+        "exit_code": 0,
+        "output": "[\"alpha 1 item\",\"beta 2 items\",\"unknown 0 items\"]\n[\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\"]\n[\"items\",\"items\",\"item\",\"items\",\"items\",\"items\"]\n"
+      },
+      {
+        "receipt": "unit-2/step-2/cli-2.json",
+        "sha256": "b71a555d5f4203d9bcaf13bf3d9938e368adb37728676fc341f5cc99ff7c495c",
+        "commit": "699b8fda899c8142bcf3f8a541dea06b0c2e53c5",
+        "exit_code": 0,
+        "output": "[\"alpha 1 item\",\"beta 2 items\",\"unknown 0 items\"]\n[\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\",\"unknown\"]\n[\"items\",\"items\",\"item\",\"items\",\"items\",\"items\"]\n"
+      }
+    ]
+  },
+  "limitations": "Single small fixture and one fully successful two-unit model run. The structural probes inspect the chosen source forms and the behavior oracle compares the prescribed CLI cases. Neither attests to semantic equivalence for untested inputs or to arbitrary multi-step projects."
+}

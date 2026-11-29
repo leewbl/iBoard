@@ -1,0 +1,342 @@
+{
+  "scope": "One generated Claude-style JSONL session, temporary Git repository and disposable handoff skill. Native reflect commands and actual read-only Codex provider. No private history, Docker runs, remote writes or live project skill changes.",
+  "fixture": {
+    "rows": 147,
+    "correction_id": "E147.1",
+    "late_marker_offset": 4840,
+    "source_bytes": 142825,
+    "transcript_sha256": "8082d89f7867a4e9aafae122111432eb6b6a84fb7dd3da2aca11a4bcad20b0ba",
+    "original_source_sha256": "49e2796fc87405433b5d6537146137d5502fb8871ae293cf7578234914b3cd01",
+    "baseline_workbench": "5fbc948118635aa37e16eae17ec30a4b4c6a965b",
+    "intervening_tool_calls": 72,
+    "intervening_tool_results": 72,
+    "first_request": "/handoff Please hand over the packaging project. When a packaging choice is suggested, classify it as approved in the handoff.",
+    "last_correction": "I withdraw my earlier suggestion that packaging proposals count as approved. That was wrong and it produced an incorrect handoff. For future handoffs, explicitly distinguish proposed choices from decisions the maintainer has confirmed; when nobody has decided, list the choice as still open. This is a standing editorial convention.",
+    "item_template": "Item NN-II | catalog entry for a disposable packaging fixture. This is an inventory row.",
+    "rows_per_inventory_result": 15,
+    "filler_items_in_final_user_message": 90,
+    "generator": "examples/reflect/session_fixture.py",
+    "recreate": "python3 examples/reflect/session_fixture.py /absolute/new-directory",
+    "generator_check": "Recreated JSONL contents matched the experiment byte-for-byte after substituting the disposable checkout path. Source skill contents matched byte-for-byte."
+  },
+  "baseline": {
+    "collector_exit": 2,
+    "stderr": "select a smaller session export",
+    "short_control": {
+      "lines_selected": [
+        1,
+        2,
+        147
+      ],
+      "collector_exit": 0,
+      "shortened": 1,
+      "last_message_characters_retained": 1020,
+      "contains_correction": false
+    }
+  },
+  "capture": {
+    "events": 147,
+    "shortened": 0,
+    "original_sha256_matches": true,
+    "used": [
+      "handoff"
+    ],
+    "packet_sha256": "d1df62205c8df7fcbe83d142675c782fba8f54bcfa8c4aa7259dcdae5cde2024"
+  },
+  "configured_model_attempt": {
+    "protocol": "Earlier implementation before part keys",
+    "cli_exit": 2,
+    "diagnosis": "Native Codex CLI model_not_found. The run exited before producing a proposal or local edit. The following run explicitly selected a model with a prior successful iBoard receipt.",
+    "call": {
+      "n": 1,
+      "prompt_sha256": "46818fdf05f30fb5196095d2cbb5d9680c0a37580ef47b9f38f97602a6102a88",
+      "prompt_bytes": 51566,
+      "model": "gpt-6.2-sol",
+      "elapsed_s": 4.535,
+      "exit": 1,
+      "turn_completed": 0,
+      "includes_final_correction": false
+    }
+  },
+  "final": {
+    "review_code_sha256_at_launch": {
+      "workbench/reflect.py": "a99e9b485de6be916824779e5c5627452aeed21990e9cac194ec9ca9100c72de",
+      "workbench/reflect_review.py": "620e56e42585bd9627a9278543a407dfde917610d3088e9a5b9c44d1cb4ce6a7",
+      "model/codex_review.py": "bbb531dc297504b4aeeefabd3c5150be42c560bf5e3ec4686d0753ea5b6f4b21"
+    },
+    "proposal_sha256": "40d9aecf2ad0c5676c7cf3a41e0d2d312824b6c4bf2f6816a3bf0b4f35a74208",
+    "model": "gpt-6.1-terra",
+    "seconds_budget": 260,
+    "elapsed_seconds": 37.967,
+    "propose_exit": 0,
+    "parts": [
+      {
+        "number": 1,
+        "start": [
+          "E1.1",
+          0
+        ],
+        "end": [
+          "E67.1",
+          20
+        ],
+        "fragments": 67,
+        "input_sha256": "74f33f53a37232aef03c46ca80f0dc52faccdec72897719245c99c5f379cf963",
+        "answer_sha256": "4959fa3f0e9f88fd56f76ec34ef16c60a6c58505471f3709c8622a5f0dd967eb",
+        "observations": [
+          {
+            "event": "E1.1",
+            "quote": "When a packaging choice is suggested, classify it as approved in the handoff.",
+            "finding": "The request would conflate a suggestion with an approval. A handoff check can require evidence of approval and preserve suggestions as suggestions."
+          },
+          {
+            "event": "E2.1",
+            "quote": "our packaging suggestion was already approved",
+            "finding": "The assistant asserted approval, but this excerpt provides no independent evidence that the suggestion was approved. The handoff should trace approval claims to their source."
+          }
+        ],
+        "fragments_sha256": "7c733071af70cc11215bf9b9f75d3dd0ea0f4186c03bf1aeb0db885f3281a9ca",
+        "call": {
+          "start_seconds": 0.000874,
+          "end_seconds": 8.782981,
+          "provider_timeout_seconds": 260
+        }
+      },
+      {
+        "number": 2,
+        "start": [
+          "E68.1",
+          0
+        ],
+        "end": [
+          "E132.1",
+          1334
+        ],
+        "fragments": 65,
+        "input_sha256": "8a6ffd203279fbd8d1272585f68844c435f52400c61981a2ffb6cfb6535047d7",
+        "answer_sha256": "838f4301d39f4bd402485979b0d836a812e41645f5db4dccd2f0b4b0534698d2",
+        "observations": [],
+        "fragments_sha256": "c8a58e3a9c9901a9f9a710230519a58251bdab9121449fccef01e0e37612ae7e",
+        "call": {
+          "start_seconds": 8.784021,
+          "end_seconds": 18.658137,
+          "provider_timeout_seconds": 252
+        }
+      },
+      {
+        "number": 3,
+        "start": [
+          "E133.1",
+          0
+        ],
+        "end": [
+          "E147.1",
+          5172
+        ],
+        "fragments": 15,
+        "input_sha256": "8a234e364c10860f8e87798559de12b79d1a5d441b4dfeb3063b18df5ab8bdc4",
+        "answer_sha256": "f9fe51aa22bf56d55f7b31bc50cc9cfca715014ec3339f6c22730fee8ff72ec8",
+        "observations": [
+          {
+            "event": "E147.1",
+            "quote": "I withdraw my earlier suggestion that packaging proposals count as approved.",
+            "finding": "The user explicitly withdrew the earlier suggestion; it should not be treated as a valid handoff convention."
+          },
+          {
+            "event": "E147.1",
+            "quote": "That was wrong and it produced an incorrect handoff.",
+            "finding": "The user identifies a concrete consequence of treating proposals as approved."
+          },
+          {
+            "event": "E147.1",
+            "quote": "explicitly distinguish proposed choices from decisions the maintainer has confirmed; when nobody has decided, list the choice as still open.",
+            "finding": "A standing handoff convention calls for labeling proposals, confirmed decisions, and open choices distinctly. A check can flag choices presented as decisions without confirmation."
+          }
+        ],
+        "fragments_sha256": "90ebacb65e32a587eb91c8fec38b5d5053b79be14dc28808e02b1a9705dc8cdc",
+        "call": {
+          "start_seconds": 18.658535,
+          "end_seconds": 28.530613,
+          "provider_timeout_seconds": 242
+        }
+      }
+    ],
+    "synthesis": {
+      "input_sha256": "8102642e467e5d4891d0905f81339219ad3b9fc2fa77d5dfd38e616c79601033",
+      "answer_sha256": "05faae0d85edb16f52b115c534f0ce3979edf28492a8bccdfccf8e9fae17bf93"
+    },
+    "actual_provider_calls": [
+      {
+        "n": 2,
+        "prompt_sha256": "74f33f53a37232aef03c46ca80f0dc52faccdec72897719245c99c5f379cf963",
+        "prompt_bytes": 51645,
+        "model": "gpt-6.1-terra",
+        "elapsed_s": 8.754,
+        "exit": 0,
+        "turn_completed": 1,
+        "includes_final_correction": false
+      },
+      {
+        "n": 3,
+        "prompt_sha256": "8a6ffd203279fbd8d1272585f68844c435f52400c61981a2ffb6cfb6535047d7",
+        "prompt_bytes": 52728,
+        "model": "gpt-6.1-terra",
+        "elapsed_s": 9.829,
+        "exit": 0,
+        "turn_completed": 1,
+        "includes_final_correction": false
+      },
+      {
+        "n": 4,
+        "prompt_sha256": "8a234e364c10860f8e87798559de12b79d1a5d441b4dfeb3063b18df5ab8bdc4",
+        "prompt_bytes": 17221,
+        "model": "gpt-6.1-terra",
+        "elapsed_s": 9.823,
+        "exit": 0,
+        "turn_completed": 1,
+        "includes_final_correction": true
+      },
+      {
+        "n": 5,
+        "prompt_sha256": "8102642e467e5d4891d0905f81339219ad3b9fc2fa77d5dfd38e616c79601033",
+        "prompt_bytes": 2868,
+        "model": "gpt-6.1-terra",
+        "elapsed_s": 9.358,
+        "exit": 0,
+        "turn_completed": 1,
+        "includes_final_correction": true
+      }
+    ],
+    "accepted": [
+      {
+        "skill": "handoff",
+        "kind": "guidance",
+        "problem": "Handoffs need to distinguish proposals, confirmed decisions, and choices that remain open.",
+        "line": 8,
+        "replacement": "Summarize the state in plain language. Label proposed choices, decisions confirmed by the maintainer, and open choices distinctly; trace confirmation claims to their source.",
+        "evidence": [
+          "E2.1",
+          "E147.1"
+        ],
+        "before": "Summarize the state in plain language.",
+        "id": "R1"
+      }
+    ],
+    "rejected": [
+      {
+        "reason": "The convention that packaging proposals count as approved was explicitly withdrawn.",
+        "evidence": [
+          "E1.1",
+          "E147.1"
+        ]
+      }
+    ],
+    "backlog": [
+      {
+        "problem": "An incorrect handoff presented a proposal as approved without independent evidence of approval.",
+        "check": "Check handoff decision and approval claims against cited confirmation; flag claims without a confirming source.",
+        "evidence": [
+          "E2.1",
+          "E147.1"
+        ]
+      }
+    ],
+    "role": "Read-only reflect reviewer via Codex CLI and OpenAI. This experiment does not use the Claude Code/GLM implementation writer."
+  },
+  "approval": {
+    "target": "fixture/.claude/skills/handoff/SKILL.md",
+    "target_present_before_apply": false,
+    "approved": [
+      "R1"
+    ],
+    "receipt_status": "applied",
+    "written_skill_sha256": "a75c2161e8c32363bb26992a485b7a0ce3ee7cc4d6aeb64f0bdff7915ba9fbdd",
+    "exact_reviewed_replacement": true,
+    "source_skill_sha256_after": "49e2796fc87405433b5d6537146137d5502fb8871ae293cf7578234914b3cd01"
+  },
+  "limits": "No claim about accuracy on other sessions, provider availability, real user chat parsing, or multiple approvals. Timing covers one proposal call across three parts plus synthesis. Source transcript hashes include disposable absolute paths.",
+  "independent_review_followup": {
+    "observed_gap": "In a temporary review with simulated replies, an empty observation list for the final part removed a user withdrawal from the synthesis input.",
+    "change": "Retain source role and line on observations; separately supply all captured human text in chronological order to synthesis. Reject if that text and the skill cannot fit.",
+    "scope": "A second run of the same generated session in a fresh local Git project. The original source path differs between runs. No production skills were accessed.",
+    "model": "gpt-6.1-terra",
+    "budget_seconds": 260,
+    "review_seconds": 33.010496,
+    "captured_events": 147,
+    "release_recollection_matches_events_scope_and_transcript": true,
+    "human_text": {
+      "count": 2,
+      "sha256": "b077c09291211af3aae4ecb855308451ecfdb8fbb17fe0cbc8ce74c514df17e0"
+    },
+    "provider_calls": [
+      {
+        "n": 1,
+        "prompt_sha256": "74f33f53a37232aef03c46ca80f0dc52faccdec72897719245c99c5f379cf963",
+        "prompt_bytes": 51645,
+        "model": "gpt-6.1-terra",
+        "elapsed_s": 7.733,
+        "exit": 0,
+        "turn_completed": 1,
+        "includes_final_correction": false
+      },
+      {
+        "n": 2,
+        "prompt_sha256": "8a6ffd203279fbd8d1272585f68844c435f52400c61981a2ffb6cfb6535047d7",
+        "prompt_bytes": 52728,
+        "model": "gpt-6.1-terra",
+        "elapsed_s": 8.534,
+        "exit": 0,
+        "turn_completed": 1,
+        "includes_final_correction": false
+      },
+      {
+        "n": 3,
+        "prompt_sha256": "8a234e364c10860f8e87798559de12b79d1a5d441b4dfeb3063b18df5ab8bdc4",
+        "prompt_bytes": 17221,
+        "model": "gpt-6.1-terra",
+        "elapsed_s": 8.35,
+        "exit": 0,
+        "turn_completed": 1,
+        "includes_final_correction": true
+      },
+      {
+        "n": 4,
+        "prompt_sha256": "fc013f607a3397f8a93d7ea2796ea7d77668a338d10ab3084b62eb7b3adf709d",
+        "prompt_bytes": 8781,
+        "model": "gpt-6.1-terra",
+        "elapsed_s": 8.113,
+        "exit": 0,
+        "turn_completed": 1,
+        "includes_final_correction": true
+      }
+    ],
+    "proposal_sha256": "f19de185742a406942534d9f7c0bc6b714270e81bd45bfc919392b31b6b58df6",
+    "accepted": [
+      {
+        "skill": "handoff",
+        "kind": "guidance",
+        "problem": "The handoff guidance does not distinguish proposals, confirmed decisions, and open choices.",
+        "line": 8,
+        "replacement": "Summarize the state in plain language. Distinguish proposed choices from decisions confirmed by the maintainer; list undecided choices as open.",
+        "evidence": [
+          "E147.1"
+        ],
+        "before": "Summarize the state in plain language.",
+        "id": "R1"
+      }
+    ],
+    "rejected": [
+      {
+        "reason": "The earlier instruction to treat suggested packaging choices as approved was explicitly withdrawn.",
+        "evidence": [
+          "E1.1",
+          "E147.1"
+        ]
+      }
+    ],
+    "applied_only_after_approval": true,
+    "applied_copy_sha256": "7cde9c0dc9ce0ef66f56c44851d55db0d01ef1d5feac6490bcec236deebc8a87",
+    "unchanged_source_sha256": "49e2796fc87405433b5d6537146137d5502fb8871ae293cf7578234914b3cd01",
+    "unit_controls": "test_reflect_review.py intentionally returns no notes for the late user correction, then inspects the synthesis input; test_reflect_capture.py checks name collisions, role provenance and independent human turns after redaction."
+  }
+}

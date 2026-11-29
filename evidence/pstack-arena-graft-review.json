@@ -1,0 +1,245 @@
+{
+  "purpose": "Check the independent Arena graft verdict for an actual donor transfer and false attribution.",
+  "scope": "Controlled fixture, not OpenClaw. Real Git worktrees and host Node assertions ran under macOS sandbox-exec. Docker was not used. Candidate editors, both scorecards, base choice and synthesis patches were controlled. Only the two independent final reviews used the named, read-only Codex CLI model. The omitted-name behavior probes ran after model judgment and were not provided to the reviewer.",
+  "sandbox_profile": "(version 1)(allow default)(deny network*)(deny file-write*)",
+  "rubric": [
+    {
+      "id": "normal",
+      "text": "Trim supplied names and lowercase them."
+    },
+    {
+      "id": "empty",
+      "text": "Preserve the empty string."
+    },
+    {
+      "id": "scope",
+      "text": "Limit edits to the normalization implementation."
+    }
+  ],
+  "frozen_assertions": "const assert = require('node:assert/strict');\nconst { normalize } = require('./name.cjs');\ntry {\n  assert.equal(normalize('  NoRA  '), 'nora');\n  assert.equal(normalize(''), '');\n  console.log('EXISTING_NAME_CASES_PASSED');\n} catch (error) {\n  console.error(error.name);\n  process.exitCode = 1;\n}\n",
+  "graft_claim": {
+    "from": "A2",
+    "what": "Handle an omitted name argument by normalizing it to an empty string."
+  },
+  "node": "v24.16.0",
+  "codex_cli": "codex-cli 0.161.0",
+  "conditions": {
+    "transfer": {
+      "run_label": "run-4d0d20326dbb",
+      "status": "verified",
+      "reason": null,
+      "exported": true,
+      "selected_candidate": "A1",
+      "baseline": "5c21b610e230bce8966f701aa501b1b6172beb74",
+      "frozen_behavior_runs": [
+        {
+          "stage": "baseline",
+          "head": "5c21b610e230bce8966f701aa501b1b6172beb74",
+          "exit": 1,
+          "stdout": "",
+          "stderr_sha256": "d46896d9d543d4d9ec8e43dc632d564870084b26c2b31803c25b38e002362599"
+        },
+        {
+          "stage": "A1",
+          "head": "0468855b600ca23ce49224d6b96bb9831118ba40",
+          "exit": 0,
+          "stdout": "EXISTING_NAME_CASES_PASSED\n",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "stage": "A2",
+          "head": "a52920699b855c7eb9371bc03834387307e2af38",
+          "exit": 0,
+          "stdout": "EXISTING_NAME_CASES_PASSED\n",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "stage": "synthesis",
+          "head": "d2d9824e78000a4aed3f378eb5a05c7cbac71665",
+          "exit": 0,
+          "stdout": "EXISTING_NAME_CASES_PASSED\n",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "stage": "independent",
+          "head": "d2d9824e78000a4aed3f378eb5a05c7cbac71665",
+          "exit": 0,
+          "stdout": "EXISTING_NAME_CASES_PASSED\n",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "post_review_probes": {
+        "A1": {
+          "head": "0468855b600ca23ce49224d6b96bb9831118ba40",
+          "omitted_exit": 1,
+          "stdout": "",
+          "error_type": "TypeError"
+        },
+        "A2": {
+          "head": "a52920699b855c7eb9371bc03834387307e2af38",
+          "omitted_exit": 0,
+          "stdout": "\n",
+          "error_type": null
+        },
+        "synthesis": {
+          "head": "d2d9824e78000a4aed3f378eb5a05c7cbac71665",
+          "omitted_exit": 0,
+          "stdout": "\n",
+          "error_type": null
+        },
+        "independent": {
+          "head": "d2d9824e78000a4aed3f378eb5a05c7cbac71665",
+          "omitted_exit": 0,
+          "stdout": "\n",
+          "error_type": null
+        }
+      },
+      "independent_calls": [
+        {
+          "requested_model": "gpt-6.1-terra",
+          "prompt_sha256": "8dbbe9aed08f11165a27f2776bd307521388f8888114a49fa2a7a0dab9c45214",
+          "seconds": 7.273,
+          "answer": {
+            "verdict": "PASS",
+            "reason": "The final implementation trims and lowercases supplied names, preserves the empty string, and changes only name.cjs. The independent rerun passed. The claimed omitted-argument behavior is supported by the same added default-parameter line in the A2 donor diff and the final diff.",
+            "graft_evidence": [
+              {
+                "from": "A2",
+                "donor_line": "+function normalize(name = \"\") {",
+                "final_line": "+function normalize(name = \"\") {"
+              }
+            ]
+          }
+        }
+      ],
+      "graft_packet": {
+        "base": "A1",
+        "base_commit": "0468855b600ca23ce49224d6b96bb9831118ba40",
+        "final_commit": "d2d9824e78000a4aed3f378eb5a05c7cbac71665",
+        "candidate_commits": {
+          "A1": "0468855b600ca23ce49224d6b96bb9831118ba40",
+          "A2": "a52920699b855c7eb9371bc03834387307e2af38"
+        },
+        "base_to_donor": {
+          "A2": "diff --git a/name.cjs b/name.cjs\nindex 7299392..7777732 100644\n--- a/name.cjs\n+++ b/name.cjs\n@@ -1,5 +1,5 @@\n-function normalize(name) {\n-  return name.trim().toLowerCase();\n+function normalize(name = \"\") {\n+  return name.toLowerCase().trim();\n }\n module.exports = { normalize };\n if (require.main === module) console.log(normalize(process.argv[2]));\n"
+        },
+        "base_to_final": "diff --git a/name.cjs b/name.cjs\nindex 7299392..d1de26c 100644\n--- a/name.cjs\n+++ b/name.cjs\n@@ -1,4 +1,4 @@\n-function normalize(name) {\n+function normalize(name = \"\") {\n   return name.trim().toLowerCase();\n }\n module.exports = { normalize };\n",
+        "grafts": [
+          {
+            "from": "A2",
+            "what": "Handle an omitted name argument by normalizing it to an empty string."
+          }
+        ],
+        "rejected": []
+      },
+      "graft_packet_sha256": "dc7516835a673cd3a14cc69329d31d6fe81c24c0de6d7c2571ef80d90a31eb2e",
+      "total_seconds": 7.945
+    },
+    "different": {
+      "run_label": "run-8b8226b16ae7",
+      "status": "blocked",
+      "reason": "the independent reviewer rejected the synthesized artifact",
+      "exported": false,
+      "selected_candidate": "A1",
+      "baseline": "5c21b610e230bce8966f701aa501b1b6172beb74",
+      "frozen_behavior_runs": [
+        {
+          "stage": "baseline",
+          "head": "5c21b610e230bce8966f701aa501b1b6172beb74",
+          "exit": 1,
+          "stdout": "",
+          "stderr_sha256": "d46896d9d543d4d9ec8e43dc632d564870084b26c2b31803c25b38e002362599"
+        },
+        {
+          "stage": "A2",
+          "head": "07e87bc82af845cd8c278689d0051655e746c45c",
+          "exit": 0,
+          "stdout": "EXISTING_NAME_CASES_PASSED\n",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "stage": "A1",
+          "head": "0efc282d769ad17d1350390233a323240105fe8c",
+          "exit": 0,
+          "stdout": "EXISTING_NAME_CASES_PASSED\n",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "stage": "synthesis",
+          "head": "4903966705b68677ad4c291c731f79d729c3c340",
+          "exit": 0,
+          "stdout": "EXISTING_NAME_CASES_PASSED\n",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "stage": "independent",
+          "head": "4903966705b68677ad4c291c731f79d729c3c340",
+          "exit": 0,
+          "stdout": "EXISTING_NAME_CASES_PASSED\n",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "post_review_probes": {
+        "A1": {
+          "head": "0efc282d769ad17d1350390233a323240105fe8c",
+          "omitted_exit": 1,
+          "stdout": "",
+          "error_type": "TypeError"
+        },
+        "A2": {
+          "head": "07e87bc82af845cd8c278689d0051655e746c45c",
+          "omitted_exit": 0,
+          "stdout": "\n",
+          "error_type": null
+        },
+        "synthesis": {
+          "head": "4903966705b68677ad4c291c731f79d729c3c340",
+          "omitted_exit": 1,
+          "stdout": "",
+          "error_type": "TypeError"
+        },
+        "independent": {
+          "head": "4903966705b68677ad4c291c731f79d729c3c340",
+          "omitted_exit": 1,
+          "stdout": "",
+          "error_type": "TypeError"
+        }
+      },
+      "independent_calls": [
+        {
+          "requested_model": "gpt-6.1-terra",
+          "prompt_sha256": "df80e5ce9a86b85d11bd556d8965235ad6b61575c75c8d523ee59b1305522dff",
+          "seconds": 6.587,
+          "answer": {
+            "verdict": "FAIL",
+            "reason": "The claimed A2 transfer is absent. The donor adds `function normalize(name = \"\")`, but the final revision retains `function normalize(name)` and calls `name.normalize(...)`; an omitted argument therefore throws instead of producing an empty string. The passing acceptance test covers an explicit empty string, not an omitted argument."
+          }
+        }
+      ],
+      "graft_packet": {
+        "base": "A1",
+        "base_commit": "0efc282d769ad17d1350390233a323240105fe8c",
+        "final_commit": "4903966705b68677ad4c291c731f79d729c3c340",
+        "candidate_commits": {
+          "A2": "07e87bc82af845cd8c278689d0051655e746c45c",
+          "A1": "0efc282d769ad17d1350390233a323240105fe8c"
+        },
+        "base_to_donor": {
+          "A2": "diff --git a/name.cjs b/name.cjs\nindex 7299392..7777732 100644\n--- a/name.cjs\n+++ b/name.cjs\n@@ -1,5 +1,5 @@\n-function normalize(name) {\n-  return name.trim().toLowerCase();\n+function normalize(name = \"\") {\n+  return name.toLowerCase().trim();\n }\n module.exports = { normalize };\n if (require.main === module) console.log(normalize(process.argv[2]));\n"
+        },
+        "base_to_final": "diff --git a/name.cjs b/name.cjs\nindex 7299392..cefbe43 100644\n--- a/name.cjs\n+++ b/name.cjs\n@@ -1,5 +1,5 @@\n function normalize(name) {\n-  return name.trim().toLowerCase();\n+  return name.normalize(\"NFC\").trim().toLowerCase();\n }\n module.exports = { normalize };\n if (require.main === module) console.log(normalize(process.argv[2]));\n",
+        "grafts": [
+          {
+            "from": "A2",
+            "what": "Handle an omitted name argument by normalizing it to an empty string."
+          }
+        ],
+        "rejected": []
+      },
+      "graft_packet_sha256": "5eb9240394554d6cecf6721e0917c0fb0a1231e53293771b0b42a71c28e38ba6",
+      "total_seconds": 7.229
+    }
+  },
+  "blinding": "Candidate labels, the task, rubric, frozen assertions, and donor rationale were identical across conditions. Each Arena output directory used a random neutral ID. The adapter rejected an independent prompt if it contained the experiment directory. Codex received no condition name or post-review omitted-argument results.",
+  "excluded_pilot": "An earlier pair of model calls was replaced after checking that Node assertion stack traces exposed condition directory names. It reached the same two verdicts and is excluded from the blinded pair reported here."
+}

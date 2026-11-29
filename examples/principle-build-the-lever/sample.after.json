@@ -1,0 +1,27 @@
+{
+  "board": "main",
+  "profiles": [
+    {
+      "id": "a",
+      "enabled": true,
+      "layout": {
+        "shade": "nested-keep"
+      },
+      "color": "auburn"
+    },
+    {
+      "id": "b",
+      "enabled": false,
+      "shade": "keep"
+    },
+    {
+      "id": "c",
+      "enabled": true,
+      "color": "canonical",
+      "labels": []
+    }
+  ],
+  "flags": {
+    "shade": "root-keep"
+  }
+}

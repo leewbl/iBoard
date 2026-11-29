@@ -1,0 +1,131 @@
+{
+  "upstream": {
+    "repository": "https://github.com/cursor/plugins",
+    "commit": "41e400932eca14f289e7db717a70455256b6d388",
+    "version": "0.15.48",
+    "catalog": "docs/pstack/catalog.json",
+    "variant_rule": "Prefer harness/pstack/claude-code/<catalog source> when present, otherwise pstack/<catalog source>. All 62 preferred source hashes and the corresponding source-tree hashes were checked against the catalog.",
+    "claude_variant_skills": [
+      "architect",
+      "arena",
+      "automate-me",
+      "benchmark-checklist",
+      "blast-radius",
+      "bro",
+      "correct",
+      "create-formal-verification-skill",
+      "create-verification-skill",
+      "figure-it-out",
+      "how",
+      "in-your-own-words",
+      "interrogate",
+      "ketchup",
+      "ketchup-video",
+      "maintain-formal-verification-skill",
+      "maintain-verification-skill",
+      "make-bot-ui",
+      "no-comments",
+      "poteto-help",
+      "poteto-mode",
+      "principle-attack-the-premise",
+      "principle-boundary-discipline",
+      "principle-build-the-lever",
+      "principle-encode-lessons-in-structure",
+      "principle-exhaust-the-design-space",
+      "principle-experience-first",
+      "principle-explain-the-number",
+      "principle-fix-root-causes",
+      "principle-foundational-thinking",
+      "principle-guard-the-context-window",
+      "principle-laziness-protocol",
+      "principle-make-operations-idempotent",
+      "principle-migrate-callers-then-delete-legacy-apis",
+      "principle-minimize-reader-load",
+      "principle-model-the-domain",
+      "principle-never-block-on-the-human",
+      "principle-outcome-oriented-execution",
+      "principle-prove-it-works",
+      "principle-redesign-from-first-principles",
+      "principle-separate-before-serializing-shared-state",
+      "principle-sequence-verifiable-units",
+      "principle-subtract-before-you-add",
+      "principle-test-behavior-not-implementation",
+      "principle-type-system-discipline",
+      "recall",
+      "reflect",
+      "reframe",
+      "setup-pstack",
+      "sharpen",
+      "show-me-your-work",
+      "statechart",
+      "swarm",
+      "tdd",
+      "teach",
+      "technical-writing",
+      "typescript-best-practices",
+      "unslop",
+      "why"
+    ],
+    "source_fallback_skills": [
+      "reproduce-and-fix-issues",
+      "setup-benny",
+      "triage-issue-reports"
+    ]
+  },
+  "host": "2.1.285 (Claude Code)",
+  "manual_registration": {
+    "transport": "stream-json control_request.initialize in a bare host, loading this checkout using --plugin-dir. No inference.",
+    "registered_plugin_command_count": 87,
+    "upstream_names_registered": 62,
+    "missing_upstream_names": []
+  },
+  "model_discovery": {
+    "transport": "Standard host (not --bare), empty temporary home and workspace, no settings sources or MCP servers, --no-session-persistence, tool search disabled. An HTTP fixture bound to loopback inspects outbound Messages requests and returns HTTP 400. No hosted inference or task execution.",
+    "user_message": "How can I configure project models?",
+    "request_count": 2,
+    "consistent_across_requests": true,
+    "model_visible_upstream_skill_names": [
+      "setup-pstack"
+    ],
+    "model_visible_iboard_only_skill_names": [
+      "author-skill",
+      "opening-a-pr",
+      "perf-issue",
+      "verifier"
+    ]
+  },
+  "procedure": [
+    "Compare each catalog skill with both pinned upstream trees. Verify SHA-256 and compare name and disable-model-invocation in each available variant.",
+    "In an empty directory, load the plugin and send a stream-json initialize control request. Compare agent-workbench command names in the response to the 62 catalog names.",
+    "For model discovery, use a fresh empty home, a dummy key, a loopback Anthropic-compatible listener, and the standard host with --setting-sources set to an empty string. Match agent-workbench names in messages in the outgoing request; return an error before any generation."
+  ],
+  "limits": "The registration and model-visible name checks cover this host version and startup configuration. No slash command execution, model selection, profile installation, or user approval was exercised.",
+  "additional_frontmatter": {
+    "typescript-best-practices": {
+      "paths": [
+        "**/*.ts",
+        "**/*.tsx"
+      ]
+    },
+    "poteto-mode": {
+      "icon": "crown",
+      "color": "yellow"
+    },
+    "scope": "The local frontmatter matches both pinned fields. File-pattern activation and presentation were not exercised by this capture."
+  },
+  "upstream_host_control": {
+    "manifest": "pstack 0.15.48 (pinned Claude Code plugin)",
+    "registered_skill_count": 59,
+    "registered_pinned_names": 59,
+    "catalog_names_absent_from_claude_plugin": [
+      "reproduce-and-fix-issues",
+      "setup-benny",
+      "triage-issue-reports"
+    ],
+    "model_visible_upstream_skill_names": [
+      "setup-pstack"
+    ],
+    "request_count": 2,
+    "procedure": "Run both host checks above against the pinned harness/pstack/claude-code plugin directory and select the pstack: namespace instead of agent-workbench:."
+  }
+}
