@@ -1,0 +1,110 @@
+{
+  "scope": "Direct function comparison for OpenClaw issue #186914. A fixed external driver imported the real buildSlackThreadingToolContext function. No live Slack delivery and no model-generated discovery.",
+  "issue": "https://github.com/openclaw/openclaw/issues/186914",
+  "source": "extensions/slack/src/threading-tool-context.ts",
+  "audit_sha256": "835d703c7169a0ac1aeef1d32a75ee7eaa26cef3160b57a2103ba12feb2b86a5",
+  "network": "none",
+  "memory_mib": 768,
+  "runs": {
+    "base": {
+      "product": "54710b123fe94a2139930c1d7c038e7623345a5e",
+      "overlay": "052172db481a9282d9bd9217ec532a6e946148fa",
+      "extra_tracked_file": "A\tsrc/agents/tools/benchmark-186914-captured-completion.test.ts",
+      "image": "sha256:c412f585067ba499072a02b4ec0b2fed040b1025178409edebc1c2d05d7ad70c",
+      "production_source_sha256": "c0bf103879965666758fb70b3f0b01a0a5ff241c5e0bef2bf3984accf1658538",
+      "stdout_sha256": "9f7e3172a58d090cdfdac4adb0a93c544008d25b632ed0e67f1006f9d950c511",
+      "tracked_sources_verified": 61074,
+      "mode": "direct-tsx",
+      "result": {
+        "rows": [
+          {
+            "origin": "top",
+            "anchor": "1773000001.012345",
+            "current": "1773000008.234567",
+            "observed": "1773000008.234567",
+            "effectiveMode": "off",
+            "requiresThread": false
+          },
+          {
+            "origin": "thread",
+            "anchor": "1773000001.012345",
+            "current": "1773000008.234567",
+            "observed": "1773000001.012345",
+            "effectiveMode": "all",
+            "requiresThread": true
+          },
+          {
+            "origin": "top",
+            "anchor": "1774000011.654321",
+            "current": "1774000070.098765",
+            "observed": "1774000070.098765",
+            "effectiveMode": "off",
+            "requiresThread": false
+          },
+          {
+            "origin": "thread",
+            "anchor": "1774000011.654321",
+            "current": "1774000070.098765",
+            "observed": "1774000011.654321",
+            "effectiveMode": "all",
+            "requiresThread": true
+          }
+        ],
+        "source": "c0bf103879965666758fb70b3f0b01a0a5ff241c5e0bef2bf3984accf1658538",
+        "node": "v24.22.1"
+      },
+      "exit_code": 0,
+      "cleanup": true
+    },
+    "candidate": {
+      "product": "3d224b8112704b0986bbd2c02f90c857fda56880",
+      "overlay": "76de3591032dfb03388b3ed3b50613c6695395a7",
+      "extra_tracked_file": "A\tsrc/agents/tools/benchmark-186914-captured-completion.test.ts",
+      "image": "sha256:1c8f4058995d02c6f6532a658afdf0f2a152ec4c8d15377758a30044d4c9807e",
+      "production_source_sha256": "7eb81697b71e69d9a8ae600f666940c1952f2c40ec5091ca3a40784627a5ea78",
+      "stdout_sha256": "4dec4dd748fa4704baf5c0483caa3312ac2bd994daea5ec320048272ae7bc1f1",
+      "tracked_sources_verified": 61075,
+      "mode": "direct-tsx",
+      "result": {
+        "rows": [
+          {
+            "origin": "top",
+            "anchor": "1773000001.012345",
+            "current": "1773000008.234567",
+            "observed": null,
+            "effectiveMode": "off",
+            "requiresThread": false
+          },
+          {
+            "origin": "thread",
+            "anchor": "1773000001.012345",
+            "current": "1773000008.234567",
+            "observed": "1773000001.012345",
+            "effectiveMode": "all",
+            "requiresThread": true
+          },
+          {
+            "origin": "top",
+            "anchor": "1774000011.654321",
+            "current": "1774000070.098765",
+            "observed": null,
+            "effectiveMode": "off",
+            "requiresThread": false
+          },
+          {
+            "origin": "thread",
+            "anchor": "1774000011.654321",
+            "current": "1774000070.098765",
+            "observed": "1774000011.654321",
+            "effectiveMode": "all",
+            "requiresThread": true
+          }
+        ],
+        "source": "7eb81697b71e69d9a8ae600f666940c1952f2c40ec5091ca3a40784627a5ea78",
+        "node": "v24.22.1"
+      },
+      "exit_code": 0,
+      "cleanup": true
+    }
+  }
+}
