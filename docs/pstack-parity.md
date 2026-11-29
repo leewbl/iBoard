@@ -60,7 +60,7 @@ Benny 分流试验使用模拟 Slack 消息和一次真实 Claude Code／GLM 调
 |---|---|---|
 | 发现验收遗漏 | 上游 `interrogate` 允许评审者针对真实代码自行编写新检查，协调者复跑后保留有效发现。iBoard 的评审者可在固定驱动的数据范围内提出新输入，引用需求原文和改动行，核对两次断网复跑。新增操作、设计原型和跨输入的根因合并仍需另验。[上游流程](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/interrogate/SKILL.md) · [本地选择流程](../skills/interrogate/SKILL.md) | 选一个遗漏边界输入的普通功能变更。原有用例全部通过，评审者在各自的断网环境中追加该输入并观测错误；另一个验证者用相同输入复跑。两份证据均与用户要求一致时保留发现，同时保留未能复现的提议及原因。 |
 | 大改动的独立终审 | 上游要求在上下文将满时缩小单阶段范围，将大批原文交给分工者。现有入口可以分段审查大改动。工作台逐段保存原文、评审者引用的原句和对应验收条件，再由只读终审者核对原始报告，决定整项任务能否交付。真实 OpenClaw 大改动的分段终审仍需单独验证。[上游原则](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/principle-guard-the-context-window/SKILL.md) · [当前终审实现](../workbench/autopilot.py) | 使用超过上限的实际证据，按验收条目审阅。汇总时能回到每条原始输出和提交。抽走一条关键运行证据后，最终门禁应指出受影响条目并停止交付。 |
-| PR 评审意见后续处理 | 工作台已能读取指定讨论，对文档中被质疑的参数改动比对三个版本。[github/docs #43243](https://github.com/github/docs/pull/43243#discussion_r2892684586) 中四个示例的超时值在评审时确实从 5 秒改为 1 秒，后续提交均恢复为 5 秒。该结论只涉及文档里的值。CI 失败归因、修复后回帖及关闭讨论仍缺一条贯通的实测记录。[复跑命令与覆盖范围](../skills/babysit/SKILL.md#check-a-changed-option-in-a-documented-command) | 在获准的个人 fork 上选一条尚未解决的普通功能意见，按原评论复现，修复后在独立环境重跑，再用候选提交和原始结果起草回复。 |
+| PR 评审意见后续处理 | 工作台可冻结指定讨论的正文、回复和提交，从 PR 当前提交启动普通功能缺陷修复。任务保留负责人写下的验收条件，回复草稿引用实现者和独立验证者在修复前后的四份回归报告。候选经另行授权推送后，可先核对远端提交，再按授权回帖或关闭讨论。[操作命令与测试](../skills/babysit/SKILL.md#repair-one-selected-functional-review) | 在获准的个人 fork 上验证真实推送后的回帖与关闭。跨讨论自动分流、CI 失败归因仍需单独验证。 |
 
 [`workbench.refactor`](../skills/refactor/SKILL.md) 在重构前冻结源提交、预期行为、驱动和允许改动的路径。它在断网 Docker 中使用同一份驱动，逐提交比较退出码和 stdout、stderr 原始字节。证据不完整或同一版本两次运行不一致时，结果记为未确定。`workbench.start --kind refactor` 将对照报告送入独立终审，创建、更新、合并 PR 前会重新核对报告、原始回执和同一份终审。
 
@@ -99,6 +99,10 @@ Benny 分流试验使用模拟 Slack 消息和一次真实 Claude Code／GLM 调
 Claude Code 执行时会为该次运行保留可见回复、工具调用名称和结果状态，也保留直接 GLM 评审的回执。用 `workbench.decision_review` 选择一轮运行和可用的 OpenAI 模型，逐条对照决策、回执和哈希绑定的报告。受限的 Codex CLI 会话只接收该轮的材料。结果必须引用实际证据，运行或报告在审查期间发生变化则放弃本轮结论。已导入的外部会话单独注明来源。跨供应商复核由技能显式发起，OpenClaw 发布门禁仍使用其独立的断网验收。
 
 使用 [`workbench.pr_watch`](../skills/babysit/SKILL.md) 查看明确指定的 GitHub PR。支持一次检查、只看评审讨论，以及在限时内等待 CI 或审批。可以从一个已选 PR 识别开放的依赖栈，也可以按父 PR 在前的顺序指定成员。工具核对父子分支和提交，并按冲突或基线变化、未解决讨论、检查失败的顺序定位阻断。观察结果同时记录 head 和 base。仓库中没有观察到检查时会明确显示，iBoard 的独立复验和合并仍有各自的门禁。
+
+一次[功能评审修复试验](../evidence/pr-review-repair-pilot.json)固定了“重命名后保留当前配置”的验收条件。在独立的六项 CLI 检查中，原始基线通过 6 项，引入故障的 PR 提交通过 4 项，修复提交通过 6 项。规划、实现、基线审查和终审各调用一次 Claude Code 与 GLM。运行证据来自本机断网 Docker；评审讨论、发布后的分支状态、回复和关闭动作使用本地模拟 GitHub。真实 GitHub 上另有一次只读反例，已解决的讨论无法创建修复任务。
+
+[文档评审的公开案例](../skills/babysit/SKILL.md#check-a-changed-option-in-a-documented-command)另有三版源码比对记录。[github/docs #43243](https://github.com/github/docs/pull/43243#discussion_r2892684586) 的四个示例曾把超时从 5 秒改为 1 秒，到所选 PR 提交均已恢复到 5 秒。该记录只证明文档中的参数变化。
 
 [`workbench.verify_pr`](../skills/verify-pr/SKILL.md) 可为已存在的 GitHub PR 创建只用于复验的任务。它在新工作树中固定原始条件和两个提交，在父提交运行基线场景，再切到已存在的候选提交运行断网检查和独立终审。验证失败时保留报告和候选现场。`workbench.stack_verify` 对照当前 PR、原始输入、证据哈希和独立报告，从根 PR 开始找出连续通过的范围。
 

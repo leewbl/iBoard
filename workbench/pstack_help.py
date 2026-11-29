@@ -216,6 +216,21 @@ SCENARIOS = {
         'Check what blocks a specific PR or stack', 'skills/poteto-mode/playbooks/babysit.md',
         'skills/babysit/SKILL.md', 'pr_watch --mode check', 'Current PR heads and blocking checks or threads',
         'The watcher reads GitHub without fixing, merging, or responding to review threads.'),
+    'freeze-review-repair': Scenario(
+        'Freeze one review thread for a functional bug repair', 'skills/poteto-mode/playbooks/babysit.md',
+        'skills/babysit/SKILL.md', 'review_repair freeze',
+        'The selected root comment, complete discussion, PR revisions and owner-defined acceptance criterion',
+        'Use the approved plan digest to start the repair on the original PR head.'),
+    'draft-review-reply': Scenario(
+        'Draft an evidence-backed reply for a locally verified repair', 'skills/poteto-mode/playbooks/babysit.md',
+        'skills/babysit/SKILL.md', 'review_repair_reply',
+        'The candidate commit, paired failing and passing regression reports, and per-criterion evidence hashes',
+        'Writes a local draft while the selected thread remains open at its original revisions.'),
+    'preview-review-followup': Scenario(
+        'Preview a reply after the verified repair reaches the PR', 'skills/poteto-mode/playbooks/babysit.md',
+        'skills/babysit/SKILL.md', 'review_repair_followup preview',
+        'The current PR head, original discussion, verified candidate and proposed reply',
+        'Preview reads the live PR. Sending the reply and resolving the thread are separate actions.'),
     'verify-pr': Scenario(
         'Independently verify an existing PR', 'skills/poteto-mode/playbooks/shipping.md',
         'skills/verify-pr/SKILL.md', 'verify_pr', 'Baseline and candidate evidence bound to the selected PR revisions'),

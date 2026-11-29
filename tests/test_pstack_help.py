@@ -66,6 +66,13 @@ class PstackHelpTests(unittest.TestCase):
                 self.assertIn('/blob/' + result['pstack_commit'] + '/pstack/', result['pstack_source'])
         self.assertEqual(self.lookup('show', 'autopilot-full')['native_routes'][0]['scenario'], 'autopilot-full')
 
+    def test_babysit_exposes_the_three_review_repair_stages(self):
+        routes = self.lookup('show', 'babysit')['native_routes']
+        commands = {row['command'] for row in routes}
+        self.assertTrue({'python3 -m workbench.review_repair freeze',
+                         'python3 -m workbench.review_repair_reply',
+                         'python3 -m workbench.review_repair_followup preview'} <= commands)
+
     def test_every_advertised_route_has_a_pinned_source_and_local_files(self):
         catalog = pstack_help._load_catalog()
         listed = self.lookup('list')

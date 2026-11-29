@@ -1,0 +1,164 @@
+{
+  "pins": {
+    "repo": "pilot-fixture/profile-board",
+    "pr": 7,
+    "base": "8eaf051ed7c5897ca1606b78f65e437ecf648a43",
+    "head": "2c673684f7e6891afab52f65b4b53c3f2b0da632",
+    "thread": "PRRT_offline_profile_001",
+    "comment": "PRRC_offline_profile_001"
+  },
+  "candidate": "3d0dc3df3c15f6d31fba74775e9297aa701229be",
+  "product": "saved profile selection on rename",
+  "fixture_transport": "Only gh transport simulated; local fixture logs all requests and mutations. Model, source, commits, TDD and verification are real.",
+  "limits": {
+    "iterations": 2,
+    "seconds": 420,
+    "cost": "provider-limit"
+  },
+  "iterations_used": 1,
+  "wall_seconds": 51.11479133299872,
+  "memory_mb": 768,
+  "image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+  "distinct_offline_container_reports": 11,
+  "models": {
+    "baseline-review-model.json": {
+      "provider": "zhipu",
+      "model": "glm-5.3[1m]",
+      "elapsed_seconds": 8.218,
+      "trace_completed": true,
+      "exit_code": 0
+    },
+    "final-review-model.json": {
+      "provider": "zhipu",
+      "model": "glm-5.3[1m]",
+      "elapsed_seconds": 10.385,
+      "trace_completed": true,
+      "exit_code": 0
+    },
+    "implementation-model.json": {
+      "provider": "zhipu",
+      "model": "glm-5.3[1m]",
+      "elapsed_seconds": 16.422,
+      "trace_completed": true,
+      "exit_code": 0
+    },
+    "plan-model.json": {
+      "provider": "zhipu",
+      "model": "glm-5.3[1m]",
+      "elapsed_seconds": 11.894,
+      "trace_completed": true,
+      "exit_code": 0
+    }
+  },
+  "independent_oracle": {
+    "original base": {
+      "passed": 6,
+      "total": 6,
+      "failed": []
+    },
+    "original PR head": {
+      "passed": 4,
+      "total": 6,
+      "failed": [
+        "selected-middle",
+        "selected-last"
+      ]
+    },
+    "verified candidate": {
+      "passed": 6,
+      "total": 6,
+      "failed": []
+    }
+  },
+  "regression_path": "scripts/rename-selection.regression.test.mjs",
+  "candidate_changed": [
+    "profile.mjs",
+    "scripts/rename-selection.regression.test.mjs"
+  ],
+  "review_sha256": "239e037846c67364c58b1838d83512f1d221b9ad5b4c2cb2834507d523a1bb41",
+  "plan_sha256": "632f4645b88c2ba757a74d82a230ab2e40397a8280b30c5c6b97dbcfc85b6a34",
+  "negative_controls": [
+    [
+      "refuse-resolved",
+      2
+    ],
+    [
+      "refuse-stale",
+      2
+    ],
+    [
+      "reject-changed-discussion",
+      1
+    ],
+    [
+      "refuse-old-remote-head",
+      1
+    ]
+  ],
+  "simulated_mutations": [
+    "reply",
+    "resolution"
+  ],
+  "followup_phase": "resolved",
+  "scope": "Local non-UI profile CLI and simulated PR discussion; public GitHub reply and resolution not exercised.",
+  "focused_regression_reports": {
+    "TDD_RED_OWNER": {
+      "sha256": "296e1b6c97610ee0a07864de95abf4d63fea5e07251f0a7a3be58de14a29fc9e",
+      "actor": "glm-implementer",
+      "commit": "2c673684f7e6891afab52f65b4b53c3f2b0da632",
+      "exit_code": 1
+    },
+    "TDD_RED": {
+      "sha256": "b19e6670ebd8f856d6426a72c34a95f470a380ad096ded9da7516a98bdc7effe",
+      "actor": "independent-verifier",
+      "commit": "2c673684f7e6891afab52f65b4b53c3f2b0da632",
+      "exit_code": 1
+    },
+    "TDD_GREEN_OWNER": {
+      "sha256": "e36f71f840f4906f6ac448c02d62419e9cfc99a524b281e73b9a85eef302b552",
+      "actor": "glm-implementer",
+      "commit": "3d0dc3df3c15f6d31fba74775e9297aa701229be",
+      "exit_code": 0
+    },
+    "TDD_GREEN": {
+      "sha256": "d32095109b673f993e768e138d4ff28274c124f4fee106ba232a05e405c4472a",
+      "actor": "independent-verifier",
+      "commit": "3d0dc3df3c15f6d31fba74775e9297aa701229be",
+      "exit_code": 0
+    }
+  },
+  "criterion_assessments": [
+    {
+      "id": "selection",
+      "text": "Renaming the selected non-first profile through node board.mjs rename keeps that profile selected by its new name in the output JSON; renaming an inactive profile preserves the existing selection.",
+      "revision": 1,
+      "proof": {
+        "TDD_RED": "b19e6670ebd8f856d6426a72c34a95f470a380ad096ded9da7516a98bdc7effe",
+        "TDD_GREEN": "d32095109b673f993e768e138d4ff28274c124f4fee106ba232a05e405c4472a",
+        "R4": "c88d14c46dbee3d22fcbad5ed488d285a771664223accd90e2380d406cb5c5ca"
+      }
+    }
+  ],
+  "cleanup": {
+    "initial_docker_desktop": "stopped",
+    "final_docker_desktop": "stopped",
+    "preexisting_stopped_containers_preserved": 3
+  },
+  "live_read_only_control": {
+    "review_comment": "https://github.com/github/docs/pull/43243",
+    "result": "Pinned discussion rejected as resolved or no longer current; no repair plan created."
+  },
+  "independent_release_review": {
+    "scope": "Selected ordinary functional review thread, local repair and simulated published follow-up.",
+    "method": "Separate reviewer with fresh context rehashed the 11 native reports, checked revisions, actors, exit codes and the six-case oracle. It reviewed implementation, ran regression tests and did not edit code.",
+    "findings_corrected": [
+      "Check OPEN on every discussion page to block a PR that closed after the initial status read.",
+      "Bind resolution to the exact observed reply ID, including readback after submission.",
+      "Reserve the discussion reader count and UTF-8 byte capacity before posting a reply."
+    ],
+    "negative_controls": [
+      "A closed PR, a replaced reply and a discussion at the 500-comment or 1-MiB limit produce no remote mutation in fixture checks."
+    ],
+    "verdict": "Pass for the tested workflow. Live remote mutations and overall pstack parity remain unverified."
+  }
+}
