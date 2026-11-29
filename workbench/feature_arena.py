@@ -74,6 +74,7 @@ def _validate_source(repo, baseline, source):
              'Feature Arena needs exactly two Architect alternatives')
     for option in source['alternatives'].values():
         architect._shape(option, sources)
+    arena.require_distinct_structures(source['alternatives'])
     arena._paths(source['implementation_scope'])
 
 

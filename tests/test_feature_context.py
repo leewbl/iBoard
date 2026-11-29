@@ -70,6 +70,26 @@ class FeatureContextTests(unittest.TestCase):
         cli.git(self.repo, 'commit', '-qam', 'implement candidate')
         return cli.sha(self.repo, 'HEAD')
 
+    def test_handoff_checks_both_retained_options_and_the_actual_winner(self):
+        first = self.approved['selected']
+        second = {**first, 'modules': list(reversed(first['modules']))}
+        comparison = {'decision': 'B', 'reasons': {'A': 'First approach.', 'B': 'Second approach.'},
+                      'tradeoff': 'Move selection out of callers.', 'risks': []}
+        self.approved.update(alternatives={'A': first, 'B': second}, comparison=comparison)
+
+        def save_and_load():
+            cli.write(self.design, self.approved)
+            self.input['design'] = self.ref(self.design)
+            return self.load()
+
+        with self.assertRaisesRegex(feature_context.FeatureContextError, 'different architecture boundaries'):
+            save_and_load()
+        second['interfaces'] = [{**row, 'caller': 'Web client'} for row in second['interfaces']]
+        with self.assertRaisesRegex(feature_context.FeatureContextError, 'does not match the comparison'):
+            save_and_load()
+        self.approved['selected'] = second
+        self.assertEqual(save_and_load()['design']['selected'], second)
+
     def test_feature_binding_is_private_and_detects_metadata_and_criteria_drift(self):
         self.assertIsNone(feature_context.read(self.state))
         metadata = self.freeze()

@@ -66,6 +66,16 @@ def _providers(items):
     return items
 
 
+def require_distinct_structures(alternatives):
+    # Declaration and JSON field ordering do not change the responsibilities of either design.
+    def declarations(option):
+        return [sorted(json.dumps(row, sort_keys=True) for row in option[field])
+                for field in ('modules', 'state', 'interfaces')]
+
+    if declarations(alternatives['A']) == declarations(alternatives['B']):
+        raise ArenaError('Arena alternatives must have different architecture boundaries')
+
+
 def _design_alternatives(config):
     alternatives = config['design_alternatives']
     if (not isinstance(alternatives,dict) or set(alternatives)!={'A','B'}
@@ -76,8 +86,7 @@ def _design_alternatives(config):
         if not isinstance(shape,dict) or any(not isinstance(shape.get(key),list) or not shape[key] for key in fields):
             raise ArenaError('an Arena design needs module, state and interface boundaries')
         _bounded(json.dumps(shape,ensure_ascii=False),16_000,'Arena design')
-    if all(alternatives['A'][key]==alternatives['B'][key] for key in fields):
-        raise ArenaError('Arena alternatives must have different architecture boundaries')
+    require_distinct_structures(alternatives)
 
 
 def _profile_settings(config, directory):

@@ -101,6 +101,24 @@ class ArchitectTests(unittest.TestCase):
         self.assertEqual(checked['candidate'], self.candidate)
         self.assertEqual(cli.git(self.repo, 'status', '--porcelain'), '')
 
+    def test_reordering_the_same_structure_never_reaches_selection(self):
+        shape = self.shape('Coordinator')
+        self.openai = lambda prompt, *args: {
+            **shape, 'title': 'Renamed proposal', 'modules': list(reversed(shape['modules'])),
+        } if prompt.startswith('Design a possible') else self.fail('identical structures reached the judge')
+        result = self.design()
+        self.assertEqual(result['status'], 'blocked')
+        self.assertIn('different architecture boundaries', result['reason'])
+
+    def test_reopened_design_keeps_the_winners_runtime_obligation(self):
+        self.design()
+        path = self.root / 'plan' / 'result.json'
+        report = cli.read(path)
+        report['obligations'] = [row for row in report['obligations'] if row['kind'] == 'static']
+        cli.write(path, report)
+        with self.assertRaisesRegex(ValueError, 'obligations'):
+            self.review(reviewer=lambda *args: self.fail('incomplete design reached the reviewer'))
+
     def test_invalid_state_ownership_blocks_design_selection(self):
         self.invalid_state = True
         result = self.design()

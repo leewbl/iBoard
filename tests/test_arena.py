@@ -309,7 +309,8 @@ class ArenaTests(unittest.TestCase):
             self.run_arena()
         self.config['revision'] = self.baseline
         shapes = self.config['design_alternatives']
-        shapes['B'] = {**shapes['A'],'title':'The same design under a different name'}
+        shapes['A']['modules'] = ['Account', 'Views']
+        shapes['B'] = {**shapes['A'], 'modules': ['Views', 'Account'], 'title': 'Renamed alternative'}
         self.manifest.write_text(json.dumps(self.config))
         with self.assertRaisesRegex(arena.ArenaError,'different architecture boundaries'):
             self.run_arena()

@@ -1,0 +1,185 @@
+{
+  "scope": "Synthetic repository and two fixed proposals; two real isolated Codex comparison calls. No GLM proposal generation, Docker or application execution.",
+  "model": "gpt-6.1-terra",
+  "upstream_commit": "41e400932eca14f289e7db717a70455256b6d388",
+  "fixture_commit": "f237aa74d800446e951dac7b96978a47b00e4695",
+  "source": "def cli_name(account):\n    return account.alias or account.name\n\ndef web_name(account):\n    return account.alias or account.name\n",
+  "question": "Design a display-name lookup for CLI and Web. Both must honor the same fallback rule when an alias is absent, including future rule changes. Preserve the public commands.",
+  "proposals": [
+    {
+      "title": "Name lookup 1",
+      "summary": "Each caller reads the alias, checks if absent, then reads the stored name.",
+      "modules": [
+        {
+          "name": "Account",
+          "duty": "Own alias and name data."
+        },
+        {
+          "name": "Views",
+          "duty": "Present the account."
+        }
+      ],
+      "state": [
+        {
+          "name": "alias",
+          "owner": "Account"
+        },
+        {
+          "name": "name",
+          "owner": "Account"
+        }
+      ],
+      "interfaces": [
+        {
+          "signature": "alias(account)",
+          "owner": "Account",
+          "caller": "CLI and Web"
+        },
+        {
+          "signature": "name(account)",
+          "owner": "Account",
+          "caller": "CLI and Web"
+        }
+      ],
+      "tradeoffs": [
+        "Both clients need the returned name."
+      ],
+      "risks": [
+        "Behavior after a rule change needs a test."
+      ],
+      "verification": [
+        {
+          "kind": "static",
+          "expectation": "Both clients use the selected interface."
+        },
+        {
+          "kind": "runtime",
+          "expectation": "An absent alias displays the name in both clients."
+        }
+      ],
+      "findings": [
+        {
+          "text": "Both entry points implement fallback.",
+          "basis": "observed",
+          "citations": [
+            {
+              "id": "S1",
+              "line": 2
+            },
+            {
+              "id": "S1",
+              "line": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Name lookup 2",
+      "summary": "Each caller asks Account for the display name; Account applies the fallback on each read.",
+      "modules": [
+        {
+          "name": "Account",
+          "duty": "Own alias and name data."
+        },
+        {
+          "name": "Views",
+          "duty": "Present the account."
+        }
+      ],
+      "state": [
+        {
+          "name": "alias",
+          "owner": "Account"
+        },
+        {
+          "name": "name",
+          "owner": "Account"
+        }
+      ],
+      "interfaces": [
+        {
+          "signature": "display_name(account)",
+          "owner": "Account",
+          "caller": "CLI and Web"
+        }
+      ],
+      "tradeoffs": [
+        "Both clients need the returned name."
+      ],
+      "risks": [
+        "Behavior after a rule change needs a test."
+      ],
+      "verification": [
+        {
+          "kind": "static",
+          "expectation": "Both clients use the selected interface."
+        },
+        {
+          "kind": "runtime",
+          "expectation": "An absent alias displays the name in both clients."
+        }
+      ],
+      "findings": [
+        {
+          "text": "Both entry points implement fallback.",
+          "basis": "observed",
+          "citations": [
+            {
+              "id": "S1",
+              "line": 2
+            },
+            {
+              "id": "S1",
+              "line": 5
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "comparisons": [
+    {
+      "order": {
+        "A": "Name lookup 2",
+        "B": "Name lookup 1"
+      },
+      "result": {
+        "decision": "A",
+        "reasons": {
+          "A": "CLI and Web each call one display-name lookup, where the fallback is applied on every read. A future rule change therefore has one canonical place to update, while the existing public commands can remain intact. The supplied scope is views.py, so the Account-owned interface must be implementable within that constraint or the scope must be clarified.",
+          "B": "CLI and Web each read the alias and apply the fallback themselves. That preserves the duplication shown in views.py and requires both callers to know and update the rule."
+        },
+        "tradeoff": "A centralizes the selection rule behind one interface; B keeps direct field access but leaves two independent implementations that can diverge.",
+        "risks": [
+          "Only views.py is in scope, and the supplied code does not show whether an Account-owned interface can be added there. A shared lookup in views.py may be needed to satisfy the scope.",
+          "Verify both public commands for present and absent aliases, and verify that both follow a changed fallback rule."
+        ]
+      },
+      "selected_design": "Name lookup 2",
+      "prompt_sha256": "e7e402ef2f77fdd68f38c02dde044fd55c00233833761f7a505e862cbaf0c2cc",
+      "duration_seconds": 9.777
+    },
+    {
+      "order": {
+        "A": "Name lookup 1",
+        "B": "Name lookup 2"
+      },
+      "result": {
+        "decision": "B",
+        "reasons": {
+          "A": "CLI and Web each read alias and name and apply the fallback, leaving two paths to update when the rule changes. This preserves the duplication in views.py.",
+          "B": "CLI and Web each call one Account-owned display-name lookup, giving the fallback one canonical implementation while preserving the public commands. The change requires adding the lookup and routing both views through it."
+        },
+        "tradeoff": "B adds an Account interface, but callers no longer need to know the selection rule. A needs no shared lookup, but both callers must implement and maintain the rule.",
+        "risks": [
+          "The supplied scope contains only views.py; the Account implementation location and whether it can be changed are not shown.",
+          "Tests should cover both public commands, absent aliases, and future fallback-rule changes."
+        ]
+      },
+      "selected_design": "Name lookup 2",
+      "prompt_sha256": "f58a5aaeb37891b822dcf7a55db3f16be78396c1058d014b46780846d373611d",
+      "duration_seconds": 7.691
+    }
+  ]
+}

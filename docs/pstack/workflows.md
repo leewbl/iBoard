@@ -8,7 +8,7 @@
 
 | 源码 | 触发情形 | 产物和证据 | 宿主依赖 | iBoard 状态和接入条件 |
 | --- | --- | --- | --- | --- |
-| [`architect`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/architect/SKILL.md) | 跨函数或模块的复杂设计 | 比较至少两套类型、签名及模块边界，说明状态所有者和选型 | 代码读取；争议设计调用 Arena | 原生入口基于固定提交生成两套备选并独立比较。明确批准的双方案可进 Arena，胜出提交进入 Feature 任务并复验运行条件。真实项目的完整 PR 交付仍待验证。 |
+| [`architect`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/architect/SKILL.md) | 跨函数或模块的复杂设计 | 比较至少两套类型、签名及模块边界，说明状态所有者和选型 | 代码读取；争议设计调用 Arena | 原生入口基于固定提交生成两套备选并独立比较。[双调用方对照实验](../../evidence/pstack-architect-caller-paths.json)互换两个方案的顺序，两次盲审都选中了由 Account 统一决定回退规则的方案。实验使用固定提案，未运行应用。明确批准的双方案可进 Arena，胜出提交进入 Feature 任务并复验运行条件。真实项目的完整 PR 交付仍待验证。 |
 | [`arena`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/arena/SKILL.md) | 同一复杂任务有多个合理方案 | 隔离候选、逐项评分、独立跨供应商评审和综合后验证 | Cursor Task 或 Claude Agent，角色模型、工件目录和工作树 | 已有代码补丁入口。候选从同一基线并发生成，盲评、综合、断网验证和独立终审后导出。Codex 明确返回型号不存在时按已批准的名单递补，每次保留调用回执。其他产物和额外供应商适配待接入。 |
 | [`automate-me`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/automate-me/SKILL.md) | 将个人工作习惯整理为模式技能 | 工作区内重复信号及证据、用户确认后的模式技能 | Cursor 会话、Task、AskQuestion、create-skill；Claude 需适配会话和创作入口 | [原生入口](../../skills/automate-me/SKILL.md)收集明确选定且属于当前工作区的 Claude Code 会话，按周独立分析并核对跨会话依据。确认后生成模式技能草稿，更新可保留原有条目。 |
 | [`benchmark-checklist`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/benchmark-checklist/SKILL.md) | 发布性能数据、比较实现或检验优化 | 正确性、实际工作量、瓶颈、参数、交替复测与中位数/范围；证据不足判未确定 | 可观测环境、同构样本、分析器或既有基准工具 | 原生入口核对固定负载、输出、错误和速率界限，交替测量并报告中位数和范围。声明方向性差异时要求调优、独立剖析证据和适用的端到端数据。 |

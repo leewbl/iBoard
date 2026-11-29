@@ -71,10 +71,8 @@ def _design(value, baseline, criteria):
     if (value.get('schema') != cli.SCHEMA or value.get('status') != 'selected'
             or value.get('pstack_commit') != PSTACK_COMMIT or value.get('commit') != baseline):
         raise FeatureContextError('feature design must be selected for the exact checkout baseline')
-    shape = architect._shape(value['selected'], value['sources'])
-    obligations = [{'id': f'C{index}', **item} for index, item in enumerate(shape['verification'], 1)]
-    if value.get('obligations') != obligations:
-        raise FeatureContextError('feature design obligations do not match the selected shape')
+    architect.validate_selected_design(value)
+    obligations = value['obligations']
     acceptance = {item['text'] for item in criteria}
     if any(item['expectation'] not in acceptance for item in obligations if item['kind'] == 'runtime'):
         raise FeatureContextError('each architecture runtime expectation must be a frozen acceptance criterion')
