@@ -60,7 +60,8 @@
             ],
             "outcome": "mismatch",
             "exit_code": 0,
-            "raw_sha256": "22aab2092420694e690330f57261a07c0d6a11ac6a1a7ef6443fbdc97fee54e9"
+            "raw_sha256": "22aab2092420694e690330f57261a07c0d6a11ac6a1a7ef6443fbdc97fee54e9",
+            "stdout_sha256": "c46b3643427ea4433ed3b552a6499371620d779ef10635d3d3ff42c05871b284"
           },
           "a": {
             "actual": [
@@ -68,7 +69,8 @@
             ],
             "outcome": "matched",
             "exit_code": 0,
-            "raw_sha256": "83deb59c3f11b764dbc5fb82f12ce88b56bf0757d209d105fb4672be1cf45476"
+            "raw_sha256": "83deb59c3f11b764dbc5fb82f12ce88b56bf0757d209d105fb4672be1cf45476",
+            "stdout_sha256": "c6c1fe4885a59e544d8cbe39a8ccb74279a1a50b2eba75aee315d5fac92034bb"
           },
           "b": {
             "actual": [
@@ -76,7 +78,8 @@
             ],
             "outcome": "matched",
             "exit_code": 0,
-            "raw_sha256": "e5914aa475be40f9039f988cc178aceec42d286042692282a11d4216fb21cce9"
+            "raw_sha256": "e5914aa475be40f9039f988cc178aceec42d286042692282a11d4216fb21cce9",
+            "stdout_sha256": "c6c1fe4885a59e544d8cbe39a8ccb74279a1a50b2eba75aee315d5fac92034bb"
           }
         }
       },
@@ -93,7 +96,8 @@
             ],
             "outcome": "matched",
             "exit_code": 0,
-            "raw_sha256": "3fed1a1df3b5cbf4e1f4dcbff70bd496666f5ea3141af4d26e6805cd6cb8c160"
+            "raw_sha256": "3fed1a1df3b5cbf4e1f4dcbff70bd496666f5ea3141af4d26e6805cd6cb8c160",
+            "stdout_sha256": "8b1b26c9517e1022ab627bc788f2a22bb85a8c7e2b2b62041e5733e1e721e309"
           },
           "a": {
             "actual": [
@@ -101,7 +105,8 @@
             ],
             "outcome": "matched",
             "exit_code": 0,
-            "raw_sha256": "a95681170c79d82cf91ec26832054b96dc6c22d19e324cef2cbe8d11d7d72a35"
+            "raw_sha256": "a95681170c79d82cf91ec26832054b96dc6c22d19e324cef2cbe8d11d7d72a35",
+            "stdout_sha256": "4d9c6b93fe4ec2ced0ee1b0c6a78bf84201df6921ae8f699da635d339e334d19"
           },
           "b": {
             "actual": [
@@ -109,7 +114,8 @@
             ],
             "outcome": "matched",
             "exit_code": 0,
-            "raw_sha256": "b04409c70811bb30d6dbfec23a1f195521e183117b67e915655061eec4b9d362"
+            "raw_sha256": "b04409c70811bb30d6dbfec23a1f195521e183117b67e915655061eec4b9d362",
+            "stdout_sha256": "4d9c6b93fe4ec2ced0ee1b0c6a78bf84201df6921ae8f699da635d339e334d19"
           }
         }
       },
@@ -136,7 +142,8 @@
             ],
             "outcome": "mismatch",
             "exit_code": 0,
-            "raw_sha256": "486a36f0474747e87e6540e6b8a71ac5836500e64760c8a4d018244b3353e1f8"
+            "raw_sha256": "486a36f0474747e87e6540e6b8a71ac5836500e64760c8a4d018244b3353e1f8",
+            "stdout_sha256": "c46b3643427ea4433ed3b552a6499371620d779ef10635d3d3ff42c05871b284"
           },
           "a": {
             "actual": [
@@ -144,7 +151,8 @@
             ],
             "outcome": "matched",
             "exit_code": 0,
-            "raw_sha256": "61f6b132fbf76bce63014d193e172b2c21b98e36576ec702ae51761a1479615d"
+            "raw_sha256": "61f6b132fbf76bce63014d193e172b2c21b98e36576ec702ae51761a1479615d",
+            "stdout_sha256": "c6c1fe4885a59e544d8cbe39a8ccb74279a1a50b2eba75aee315d5fac92034bb"
           },
           "b": {
             "actual": [
@@ -152,7 +160,8 @@
             ],
             "outcome": "matched",
             "exit_code": 0,
-            "raw_sha256": "b369df164b1b6702828aad6ae7f14edf25923659b6e318d7967e958273cb4ad4"
+            "raw_sha256": "b369df164b1b6702828aad6ae7f14edf25923659b6e318d7967e958273cb4ad4",
+            "stdout_sha256": "c6c1fe4885a59e544d8cbe39a8ccb74279a1a50b2eba75aee315d5fac92034bb"
           }
         }
       },
@@ -179,7 +188,8 @@
             ],
             "outcome": "matched",
             "exit_code": 0,
-            "raw_sha256": "5ee743f44137b5235005fe72f1c0db562b1044bd2b67775f5bc4d846df1547f2"
+            "raw_sha256": "5ee743f44137b5235005fe72f1c0db562b1044bd2b67775f5bc4d846df1547f2",
+            "stdout_sha256": "8b1b26c9517e1022ab627bc788f2a22bb85a8c7e2b2b62041e5733e1e721e309"
           },
           "a": {
             "actual": [
@@ -187,7 +197,8 @@
             ],
             "outcome": "matched",
             "exit_code": 0,
-            "raw_sha256": "a830809bf9e531752a8f12cd9d2f7f6d45d795339ce0261f0b3a0dd333d273bc"
+            "raw_sha256": "a830809bf9e531752a8f12cd9d2f7f6d45d795339ce0261f0b3a0dd333d273bc",
+            "stdout_sha256": "4d9c6b93fe4ec2ced0ee1b0c6a78bf84201df6921ae8f699da635d339e334d19"
           },
           "b": {
             "actual": [
@@ -195,7 +206,8 @@
             ],
             "outcome": "matched",
             "exit_code": 0,
-            "raw_sha256": "eefe04432deb84e261fea401ea7293d8231c540771f028c31d1a017e1ab2ad29"
+            "raw_sha256": "eefe04432deb84e261fea401ea7293d8231c540771f028c31d1a017e1ab2ad29",
+            "stdout_sha256": "4d9c6b93fe4ec2ced0ee1b0c6a78bf84201df6921ae8f699da635d339e334d19"
           }
         }
       }
@@ -352,5 +364,292 @@
     "desktop_stop_exit": 0,
     "daemon_probe_exit_after_stop": 1,
     "elapsed_seconds": 11.58
+  },
+  "captured_stdout": {
+    "c46b3643427ea4433ed3b552a6499371620d779ef10635d3d3ff42c05871b284": "IBOARD_TREE 324de4ebe373b55096f039dbb627a61b2999de4c12947fd5480b569d21a5f58e 61073\nIBOARD_RESULT \"current-message\"\n",
+    "c6c1fe4885a59e544d8cbe39a8ccb74279a1a50b2eba75aee315d5fac92034bb": "IBOARD_TREE 1ea86c91904bfd082b3e4c9088ea20845781533f9993f4ed97ebc4503efa4a90 61074\nIBOARD_RESULT \"top\"\n",
+    "8b1b26c9517e1022ab627bc788f2a22bb85a8c7e2b2b62041e5733e1e721e309": "IBOARD_TREE 324de4ebe373b55096f039dbb627a61b2999de4c12947fd5480b569d21a5f58e 61073\nIBOARD_RESULT \"original-thread\"\n",
+    "4d9c6b93fe4ec2ced0ee1b0c6a78bf84201df6921ae8f699da635d339e334d19": "IBOARD_TREE 1ea86c91904bfd082b3e4c9088ea20845781533f9993f4ed97ebc4503efa4a90 61074\nIBOARD_RESULT \"original-thread\"\n"
+  },
+  "post_fix_coverage_directed": {
+    "status": "clear",
+    "plan_sha256": "3b29db40e396b07dd32cb1fa82d1225d48479008394843bf620f13dfa102d207",
+    "result_sha256": "b361ac6274ce0ce23dcb95f53d2de41323e701f3bf6e17ecc3cc46ae89bcbeaa",
+    "actual_model_calls": 4,
+    "elapsed_propose_seconds": 13.982,
+    "elapsed_execute_seconds": 48.705,
+    "workspaces_cleaned": {
+      "baseline": true,
+      "a": true,
+      "b": true
+    },
+    "stock_gate": {
+      "verdict": "accepted",
+      "status": "clear"
+    },
+    "missing_baseline_negative": {
+      "verdict": "rejected",
+      "reason": "Interrogate receipt invalid: OpenClaw routing source or baseline observations changed"
+    },
+    "iboard_commit": "b43ad3070fca55026d850d5076d38470e66348c0",
+    "protocol": "semantic-control-input-v3",
+    "coverage": {
+      "target": "slack-route.origin",
+      "domain": [
+        "top",
+        "thread",
+        "transport-thread",
+        "reply-thread"
+      ],
+      "cases": [
+        {
+          "probe": "top-control",
+          "basis": "fixed-control-argv",
+          "value": "top"
+        },
+        {
+          "probe": "thread-control",
+          "basis": "fixed-control-argv",
+          "value": "thread"
+        },
+        {
+          "probe": "example-5f00c37b49c2e7fe63c5",
+          "basis": "panel-example-input",
+          "value": "transport-thread"
+        },
+        {
+          "probe": "example-5d9f4daeec054b84c8b5",
+          "basis": "panel-example-input",
+          "value": "reply-thread"
+        }
+      ],
+      "covered": [
+        "top",
+        "thread",
+        "transport-thread",
+        "reply-thread"
+      ],
+      "missing": [],
+      "evidence": "planned-inputs-only"
+    },
+    "cases": [
+      {
+        "id": "top-control",
+        "input": null,
+        "kind": "required",
+        "expected": null,
+        "observations": {
+          "baseline": {
+            "actual": [
+              "current-message"
+            ],
+            "exit_code": 0,
+            "outcome": "mismatch",
+            "raw_sha256": "3ef85356201eee41647b7b77027843c12eaa1a547eee0e890a216f9eab7e7ca5",
+            "stdout_sha256": "c46b3643427ea4433ed3b552a6499371620d779ef10635d3d3ff42c05871b284"
+          },
+          "a": {
+            "actual": [
+              "top"
+            ],
+            "exit_code": 0,
+            "outcome": "matched",
+            "raw_sha256": "4c2ad72da09c1100b9c5a0ee039824d5ae0e1277cfb992dc083c8f1e2635a068",
+            "stdout_sha256": "c6c1fe4885a59e544d8cbe39a8ccb74279a1a50b2eba75aee315d5fac92034bb"
+          },
+          "b": {
+            "actual": [
+              "top"
+            ],
+            "exit_code": 0,
+            "outcome": "matched",
+            "raw_sha256": "917ad1236b2b42b2bd6ba7c141213c9f5340b8d51782d8b469e7831bf826136a",
+            "stdout_sha256": "c6c1fe4885a59e544d8cbe39a8ccb74279a1a50b2eba75aee315d5fac92034bb"
+          }
+        }
+      },
+      {
+        "id": "thread-control",
+        "input": null,
+        "kind": "required",
+        "expected": null,
+        "observations": {
+          "baseline": {
+            "actual": [
+              "original-thread"
+            ],
+            "exit_code": 0,
+            "outcome": "matched",
+            "raw_sha256": "7273bce7c91d66f78c432f99001e535bc6bc9357aadb523f7fd9923e44696391",
+            "stdout_sha256": "8b1b26c9517e1022ab627bc788f2a22bb85a8c7e2b2b62041e5733e1e721e309"
+          },
+          "a": {
+            "actual": [
+              "original-thread"
+            ],
+            "exit_code": 0,
+            "outcome": "matched",
+            "raw_sha256": "378dcc0a08618ef8d773db8da635c02a23c807bc227d41e4e7ec0c228b59a560",
+            "stdout_sha256": "4d9c6b93fe4ec2ced0ee1b0c6a78bf84201df6921ae8f699da635d339e334d19"
+          },
+          "b": {
+            "actual": [
+              "original-thread"
+            ],
+            "exit_code": 0,
+            "outcome": "matched",
+            "raw_sha256": "806e92f9733504386f42d47ef3507bf05c27323169166523cc5952d94cb4c14c",
+            "stdout_sha256": "4d9c6b93fe4ec2ced0ee1b0c6a78bf84201df6921ae8f699da635d339e334d19"
+          }
+        }
+      },
+      {
+        "id": "example-5f00c37b49c2e7fe63c5",
+        "input": {
+          "clock": 1,
+          "origin": "transport-thread"
+        },
+        "kind": "generated",
+        "expected": "original-thread",
+        "observations": {
+          "baseline": {
+            "actual": [
+              "original-thread"
+            ],
+            "exit_code": 0,
+            "outcome": "matched",
+            "raw_sha256": "d0ba3776d928c238edc38119891268b6de5a52a145c431853ca29c19c27078ce",
+            "stdout_sha256": "8b1b26c9517e1022ab627bc788f2a22bb85a8c7e2b2b62041e5733e1e721e309"
+          },
+          "a": {
+            "actual": [
+              "original-thread"
+            ],
+            "exit_code": 0,
+            "outcome": "matched",
+            "raw_sha256": "60e791fedb09bc5542b32e7d05f364bbc3ec055923ff5aa6bec8e05477264841",
+            "stdout_sha256": "4d9c6b93fe4ec2ced0ee1b0c6a78bf84201df6921ae8f699da635d339e334d19"
+          },
+          "b": {
+            "actual": [
+              "original-thread"
+            ],
+            "exit_code": 0,
+            "outcome": "matched",
+            "raw_sha256": "2ffa5d83b1dac5d0bd52b4beadf03e4d13d417edd8c570c8c36f56af091b21d3",
+            "stdout_sha256": "4d9c6b93fe4ec2ced0ee1b0c6a78bf84201df6921ae8f699da635d339e334d19"
+          }
+        }
+      },
+      {
+        "id": "example-5d9f4daeec054b84c8b5",
+        "input": {
+          "clock": 1,
+          "origin": "reply-thread"
+        },
+        "kind": "generated",
+        "expected": "original-thread",
+        "observations": {
+          "baseline": {
+            "actual": [
+              "original-thread"
+            ],
+            "exit_code": 0,
+            "outcome": "matched",
+            "raw_sha256": "17058589baaf5ad72166cb393788f16ee3c46d159b9ef4045d346e3d0fb8e279",
+            "stdout_sha256": "8b1b26c9517e1022ab627bc788f2a22bb85a8c7e2b2b62041e5733e1e721e309"
+          },
+          "a": {
+            "actual": [
+              "original-thread"
+            ],
+            "exit_code": 0,
+            "outcome": "matched",
+            "raw_sha256": "4ce36d96393962351da4344f819528819f11563b660192ff46e4a0ccd1d8027c",
+            "stdout_sha256": "4d9c6b93fe4ec2ced0ee1b0c6a78bf84201df6921ae8f699da635d339e334d19"
+          },
+          "b": {
+            "actual": [
+              "original-thread"
+            ],
+            "exit_code": 0,
+            "outcome": "matched",
+            "raw_sha256": "037cb15de2c97ec7aa03140c66ec2976081740b9a5cd5d0d35b264ee183cd1d9",
+            "stdout_sha256": "4d9c6b93fe4ec2ced0ee1b0c6a78bf84201df6921ae8f699da635d339e334d19"
+          }
+        }
+      }
+    ],
+    "reviewers": [
+      {
+        "phase": "discovery",
+        "role": "reviewer-1",
+        "route": {
+          "provider": "glm",
+          "model": "glm-5.3",
+          "effort": "low"
+        },
+        "observed_models": [
+          "glm-5.3"
+        ],
+        "sha256": "a61f7e55ab988820cb09fe988c1bfce6913494998630ddbe46045bdb6a5e8e02",
+        "verdict": null
+      },
+      {
+        "phase": "discovery",
+        "role": "reviewer-2",
+        "route": {
+          "provider": "openai",
+          "model": "gpt-6.1-terra",
+          "effort": "low"
+        },
+        "observed_models": [
+          null
+        ],
+        "sha256": "09c2aa58c45789d8408e167284ba10aab3eceb297a988d9f017bb72e4876226d",
+        "verdict": null
+      },
+      {
+        "phase": "checks",
+        "role": "reviewer-1",
+        "route": {
+          "provider": "glm",
+          "model": "glm-5.3",
+          "effort": "low"
+        },
+        "observed_models": [
+          "glm-5.3"
+        ],
+        "sha256": "a3746983a669e25e488ca318e6d951b27d89646e802f08b5b7c8e53ddacb33b7",
+        "verdict": "clear"
+      },
+      {
+        "phase": "checks",
+        "role": "reviewer-2",
+        "route": {
+          "provider": "openai",
+          "model": "gpt-6.1-terra",
+          "effort": "low"
+        },
+        "observed_models": [
+          null
+        ],
+        "sha256": "661076845cab259b827ede18d5c175e8da99a704e6e93d04922a9f93ebd44a98",
+        "verdict": "clear"
+      }
+    ],
+    "offline_attestations": 12,
+    "all_12_distinct": true,
+    "previous_records_unchanged": true,
+    "catalog_initializer_exit": 0,
+    "execution_budget_seconds": 360,
+    "docker_lifecycle": {
+      "started_running": false,
+      "active_before_restore": [],
+      "server_after": false,
+      "source_unchanged": true,
+      "scratch_worktrees_restored": true
+    },
+    "witness_summary_sha256": "75cd9baf960f671437f05f3b202dd55da8a259beb903b6e4067d4d8fdf71087b"
   }
 }
