@@ -1,4 +1,4 @@
-# Verify the Notes create journey
+# Verify note creation and search
 
 This example adapts the [pinned pstack create-note feature map](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/create-verification-skill/references/feature-map-example/create-note.md) to iBoard's project verification command. The target is the small Notes application in `app/`. It has a browser UI and a JSON CLI sharing a disposable file store. The check exercises sequential creation and cancellation on this sample.
 
@@ -53,3 +53,17 @@ The doctor checks a fresh data directory. The journey uses a new container with 
 In a **second scratch revision** of the application, change the editor's Cancel handler so it POSTs the draft to `/notes` before returning to the list. Commit the changed product, rebuild the image for that revision, and run the **same** external helper and manifest into a fresh output directory. The doctor should pass. The journey should report `Cancel left the discarded note in the list` and the result should be `blocked`. This control tests whether the check detects a real unwanted write even though the editor successfully returns to All notes.
 
 The [recorded results](evidence/runs.json) and [final browser screenshot](evidence/create-note.png) come from the positive run and the Cancel regression control. The JSON contains the original report hashes, both product revisions and the matching helper digest for comparison.
+
+## Verify search
+
+Use the same example image, repository and variables as above. This journey follows the [pinned search feature map](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/create-verification-skill/references/feature-map-example/search.md).
+
+```sh
+python3 -m workbench.project_verify create --repo "$repo" --revision "$revision" \
+  --manifest "$example/contract.json" --helpers "$example/helpers" \
+  --image "$image" --journey search --out "$run/search-proof" --memory-mb 768
+```
+
+The browser opens search from the toolbar and keyboard, finds a note by its title and its body, checks archived results on request, and opens a matching note. Clearing the query restores recent notes. A missing term produces an empty result; taking the disposable store offline makes the service unavailable. The CLI checks the same stored data. The verifier restores the store and checks that searching has preserved the notes.
+
+A useful negative control is a separate product revision that searches only titles. The original title check still passes. A query for `budget` must fail to find the note titled `Quarterly plan`, whose **body** contains `Draft budget`. The unchanged verifier must block that candidate. [Run records](evidence/search-runs.json) · [Result screenshot](evidence/search.png) · [Accessibility snapshot](evidence/search.aria.txt)

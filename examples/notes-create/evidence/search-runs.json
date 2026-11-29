@@ -1,0 +1,190 @@
+{
+  "scope": "Search and create-note on the bundled Notes sample, followed by a one-line title-only control with the same installed verification skill.",
+  "upstream": "https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/create-verification-skill/references/feature-map-example/search.md",
+  "execution": {
+    "runner": "python3 -m workbench.project_verify",
+    "container_network": "none",
+    "memory_mb": 768,
+    "base_image": "mcr.microsoft.com/playwright:v1.64.1-noble",
+    "base_image_id": "sha256:47b510dd9230bf0b9bfc9b20102241e577ea7a99334ab4c3ca19f19770e9b8ea",
+    "playwright_core": "1.63.0"
+  },
+  "contract_sha256": "8398386db888be7a3c1e3ba138957d77838859dd5d1ead49b5522e418c6768f7",
+  "helper_sha256": "d0ff97eb8c68cb764481274c8880183392ae34b6551d8dc1f8037b42556ae048",
+  "runs": [
+    {
+      "case": "search",
+      "mode": "create",
+      "commit": "853a393521351fc49f31d773f5ca12ec0accdd00",
+      "verified_image_id": "sha256:9d362b86f02685e26b967e9d8213f9e8a07482d434b0e4543133a8710da87461",
+      "outcome": "verified",
+      "started_at": "2026-11-29T16:24:40.559164+00:00",
+      "finished_at": "2026-11-29T16:24:43.275309+00:00",
+      "runs": [
+        {
+          "check": "doctor",
+          "report": "doctor.json",
+          "sha256": "3be41d026545173dee5fe29cbb97bfe22ac0f3fcf0aeb3df7fee3690e0cdc3a9",
+          "passed": true,
+          "cleanup_confirmed": true
+        },
+        {
+          "check": "search",
+          "report": "search.json",
+          "sha256": "1a25737f367175aa886962423b4fc69e3221dadbb21dd0c6406847351332e5b3",
+          "passed": true,
+          "cleanup_confirmed": true
+        }
+      ],
+      "original_result_sha256": "c50b87326783fb0dac15f8217ede938b0c9eb795939481503877c0bca6a458b8",
+      "gate_exit_code": 0,
+      "journey_exit_code": 0,
+      "sources_sha256": {
+        "index.html": "5679e19c15f0dd2d9f7ab9cffc5de3ed02ce6f7dab1d4ac087cea6adcf6273b1",
+        "notes.mjs": "156cb7d06bb879b1628fc5334df16895a97c5c576b077325b2e221838415155c"
+      },
+      "observations": {
+        "url": "http://127.0.0.1:4173",
+        "servedCommit": "853a393521351fc49f31d773f5ca12ec0accdd00",
+        "emptyAtStart": true,
+        "phase": "ui",
+        "screenshot": true,
+        "toolbarAndShortcutFocus": true,
+        "slashTypedInSearchboxAndEditor": true,
+        "titleMatches": [
+          "Quarterly plan"
+        ],
+        "bodyMatches": [
+          "Quarterly plan"
+        ],
+        "withArchived": [
+          "Archived forecast",
+          "Quarterly plan"
+        ],
+        "openedResult": {
+          "title": "Quarterly plan",
+          "body": "Draft budget"
+        },
+        "emptyStatus": "No matching notes",
+        "unavailableStatus": "Search unavailable",
+        "unavailableHttp": 503,
+        "unavailableCliExit": 1,
+        "recentAfterClear": [
+          "Grocery list",
+          "Quarterly plan"
+        ],
+        "cliMatchesBrowser": true,
+        "cliMiss": [],
+        "defaultText": "Quarterly plan",
+        "storeBeforeSha256": "633b39b752832d249780821ff90a03b93111a9ce0f142624cc29638e9f10a815",
+        "storeAfterSha256": "633b39b752832d249780821ff90a03b93111a9ce0f142624cc29638e9f10a815",
+        "removedFixture": true
+      },
+      "screenshot": {
+        "file": "search.png",
+        "sha256": "3163ba2e5bb5a4a1b4ca6066901bd03b66046cbafa545ba61031ea094f24134a",
+        "pixels": [
+          1280,
+          720
+        ]
+      },
+      "aria": {
+        "file": "search.aria.txt",
+        "sha256": "45ec38120e29ebfef655e8be6681ceb39fc5a3690289ece3546f15aa587ce90c"
+      }
+    },
+    {
+      "case": "create-regression-check",
+      "mode": "drive",
+      "commit": "853a393521351fc49f31d773f5ca12ec0accdd00",
+      "verified_image_id": "sha256:9d362b86f02685e26b967e9d8213f9e8a07482d434b0e4543133a8710da87461",
+      "outcome": "verified",
+      "started_at": "2026-11-29T16:24:59.295688+00:00",
+      "finished_at": "2026-11-29T16:25:01.379502+00:00",
+      "runs": [
+        {
+          "check": "doctor",
+          "report": "doctor.json",
+          "sha256": "637d50ef1712de23ad6a7ee5009a4ea03cb607be189be98ec3220f715f4dee01",
+          "passed": true,
+          "cleanup_confirmed": true
+        },
+        {
+          "check": "create-note",
+          "report": "create-note.json",
+          "sha256": "ad9e10af8a030e6b83b3c242f2301428e327de439a5cc5e74f4a31d521a48ab9",
+          "passed": true,
+          "cleanup_confirmed": true
+        }
+      ],
+      "original_result_sha256": "94fcf2438d779997e40885ec0e3bc94fbfc68b51d139add5510bebb0f3e95bc8",
+      "gate_exit_code": 0,
+      "journey_exit_code": 0,
+      "sources_sha256": {
+        "index.html": "5679e19c15f0dd2d9f7ab9cffc5de3ed02ce6f7dab1d4ac087cea6adcf6273b1",
+        "notes.mjs": "156cb7d06bb879b1628fc5334df16895a97c5c576b077325b2e221838415155c"
+      },
+      "observations": {
+        "reopened": [
+          {
+            "title": "CLI note",
+            "body": "Created from terminal"
+          },
+          {
+            "title": "Release checklist",
+            "body": "Tag and publish"
+          }
+        ],
+        "cancelPreservedList": true,
+        "shortcutTypedInField": true,
+        "removedFixture": true
+      }
+    },
+    {
+      "case": "title-only-control",
+      "mode": "drive",
+      "commit": "4392a48364ff580f9f5c0bc1137cfdbb657f7402",
+      "verified_image_id": "sha256:65d1bf5497e753083356b2a778967729d2b29cb631a6bbd6717dabf1526a9196",
+      "outcome": "blocked",
+      "started_at": "2026-11-29T16:25:01.791996+00:00",
+      "finished_at": "2026-11-29T16:25:03.933150+00:00",
+      "runs": [
+        {
+          "check": "doctor",
+          "report": "doctor.json",
+          "sha256": "e25cdaa1f0a51085301350920d06c27691bfc138a76925b754e3f7eb93b48658",
+          "passed": true,
+          "cleanup_confirmed": true
+        },
+        {
+          "check": "search",
+          "report": "search.json",
+          "sha256": "cad06e41fa65bb59b9cd206a565f11086649eef36e5fb75a99be2989a6cb554c",
+          "passed": false,
+          "cleanup_confirmed": true
+        },
+        {
+          "check": "doctor",
+          "report": "doctor.after-search.json",
+          "sha256": "770beac2f621cb833e779f1b52b27fb16935cfa5b9c4a1834cb15aa1537368aa",
+          "passed": true,
+          "cleanup_confirmed": true
+        }
+      ],
+      "original_result_sha256": "bd4698c13b49a6384bafed7e87bbf5676eccec19644845659add3f9b4b78f997",
+      "gate_exit_code": 1,
+      "journey_exit_code": 1,
+      "sources_sha256": {
+        "index.html": "5679e19c15f0dd2d9f7ab9cffc5de3ed02ce6f7dab1d4ac087cea6adcf6273b1",
+        "notes.mjs": "95972470fb4994785fc4efb6a48fa60e43e9d98a98d6835e86de4cda7a8efe85"
+      },
+      "failed_observation": {
+        "assertion": "Body-only search omitted Quarterly plan or returned unrelated notes",
+        "actual": [],
+        "expected": [
+          "Quarterly plan"
+        ]
+      }
+    }
+  ]
+}

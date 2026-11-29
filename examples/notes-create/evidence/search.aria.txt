@@ -1,0 +1,12 @@
+- dialog "Search notes":
+  - heading "Search notes" [level=2]
+  - searchbox "Search notes": budget
+  - button "Clear search"
+  - checkbox "Include archived"
+  - text: Include archived
+  - list "Search results":
+    - listitem:
+      - link "Quarterly plan":
+        - /url: "#note-0a47c35f-b0f0-4fc2-b11b-f5d337215c72"
+      - paragraph: Draft budget
+  - button "Close search"
