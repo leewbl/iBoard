@@ -14,6 +14,7 @@ Pick the scenario that matches the user's actual goal.
 
 | Goal | Scenario |
 | --- | --- |
+| Word a task, review its acceptance checks, or clarify the scope of a follow-up | `word-a-task` |
 | Load the local plugin | `setup` |
 | Understand code, its design history, or both | `how`, `why` or `teach` |
 | Reproduce and fix a bug, require a red/green regression, or verify the cause with paired controls | `fix-bug`, `test-first` or `prove-bug-cause` |
@@ -30,3 +31,28 @@ When the user asks about a named pstack skill, principle, or playbook, use `show
 For blocked runs, ask for the saved task record or the first concrete failure. Use the pickup guide for persisted state, the PR status guide for a selected PR, and the performance guides for a suspected runtime issue. Describe what evidence would settle the question. For example, a failing acceptance check needs its saved run report and the target revision. A task request benefits from a clear goal, an observable outcome, available inputs and the permitted scope.
 
 The upstream reference is [pstack poteto-help 0.15.48](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/poteto-help/SKILL.md). The lookup uses iBoard’s local catalog and CLI files and does not inspect credentials, invoke models, or contact a remote service.
+
+## Word a task
+
+Use `python3 -m workbench.prompt_brief --request request.txt` to read an explicitly selected user message. The brief prints the original wording with line numbers and asks for missing acceptance checks, evidence and constraints. A general request such as “make it better” leaves the check open.
+
+When the request already contains the particulars, quote its words. For example, given this user message in `request.txt`:
+
+```text
+Reproduce the missing draft.
+List saved drafts. Expected count is 0.
+Show the CLI output.
+Do not edit or submit a PR.
+```
+
+```sh
+python3 -m workbench.prompt_brief --request request.txt \
+  --goal 'Reproduce the missing draft.' --check 'saved drafts' equals '0' \
+  --proof 'CLI output' --constraint 'Do not edit or submit a PR.'
+```
+
+Supply a complete original line for each `--constraint` so conditions and negations travel with the quoted action. Use `--context` for existing logs, symptoms or known information. Read both quoted operands of each proposed check in their original sentences. The person preparing the brief chooses their comparison. The command records the proposed check and leaves it unexecuted.
+
+To continue the same request, add `--follow-up update.txt`. Add subsequent updates in order. For a new subject, supply its own `--request` without prior messages. The output is a read-only draft for review. Task execution and publication keep their existing authorization rules. Use `--format json` for citations and unanswered questions in machine-readable form.
+
+For a noisy issue, use the [restatement workflow](../in-your-own-words/SKILL.md) to check the interpretation with the user. The [upstream prompting guide](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/poteto-help/references/prompting.md) also covers design comparisons, evidence during a long run, and preserving explicit stopping conditions.

@@ -32,6 +32,11 @@ SCENARIOS = {
         'skills/setup-pstack/SKILL.md', 'model_profiles probe',
         'Confirmed model options, a budget-derived role table, and the exact task snapshot',
         'Use the same approved profile with the main iBoard stages, Arena or Swarm model investigations.'),
+    'word-a-task': Scenario(
+        'Turn a request into an evidence-grounded task brief', 'skills/poteto-help/references/prompting.md',
+        'skills/poteto-help/SKILL.md', 'prompt_brief',
+        'The original request, cited goal and completion checks, evidence, constraints and remaining questions',
+        'Read-only guidance for a new task or explicit follow-up; no execution or change in authority.'),
     'help': Scenario(
         'Find a workflow for a task', HELP_SOURCE, 'skills/poteto-help/SKILL.md',
         'pstack_help', 'The pinned source, local guide, available entry point and its evidence requirements'),
