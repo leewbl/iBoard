@@ -36,6 +36,8 @@ python3 scripts/update_pstack_catalog.py /path/to/pinned-cursor-plugins --check
 
 在 Claude Code 2.1.285 中加载当前插件，宿主列出了 87 个 iBoard 技能，其中包括固定上游的全部 62 个技能名。`how` 用来追踪运行时调用与归属，`why` 用来查找有文字记录的决定及其依据。两者均可使用同名斜杠命令或调用现有只读调查引擎。这里统计的是可调用入口，各项行为的验证范围见对应记录。[工程原则实测](pstack/principles-agents.md#工程原则) · [how](../skills/how/SKILL.md) · [why](../skills/why/SKILL.md) · [同一提交上的两种调查结果](../evidence/pstack-how-why.json)
 
+在这 62 个同名技能中，固定上游的 61 个入口由用户显式调用。`setup-pstack` 还允许宿主根据模型配置请求发现它；安装所选配置仍走原有的确认流程。此处核对的是宿主何时能调用技能，任务阶段注入工程原则的方式另计。[Claude Code 入口与模型可见性实测](../evidence/pstack-skill-invocation.json)。
+
 ### 如何独立终审整套对标工作
 
 建议固定上游提交和本次 iBoard 的候选提交，由未参与移植的审查者从上游原文逐项提取可观察行为。同一行为可关联多个来源。审查技能时写明触发条件、真实操作、预期结果和应当阻止交付的反例；审查原则提示词时核对任务中实际注入的规则，再检查模型遇到该情形时的动作和回执。示例与索引则核对其指导的行为或可查到的工件。

@@ -2,6 +2,7 @@
 name: typescript-best-practices
 description: Review TypeScript types, runtime boundaries, compiler coverage, and real behavior checks.
 disable-model-invocation: true
+paths: ["**/*.ts", "**/*.tsx"]
 ---
 
 # TypeScript best practices

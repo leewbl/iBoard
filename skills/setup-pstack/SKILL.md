@@ -1,7 +1,6 @@
 ---
 name: setup-pstack
 description: Confirm models and reasoning options, choose role settings, and install an approved iBoard model profile.
-disable-model-invocation: true
 ---
 
 # Set up role models

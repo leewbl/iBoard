@@ -1,6 +1,7 @@
 ---
 name: sharpen
 description: Deepen the existing task brief with concrete methods, source material, independent checks and decisive experiments.
+disable-model-invocation: true
 ---
 
 # sharpen

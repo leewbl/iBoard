@@ -1,6 +1,7 @@
 import hashlib
 import unittest
 
+from scripts.update_pstack_catalog import parse_markdown
 from workbench import prompt_profiles, pstack_agents, pstack_help
 from workbench.pstack_principles import PRINCIPLES
 
@@ -10,6 +11,32 @@ def digest(text):
 
 
 class PstackGuidanceTests(unittest.TestCase):
+    def test_all_skill_names_preserve_the_pinned_invocation_policy(self):
+        catalog = pstack_help._load_catalog()
+        entries = [row for row in catalog['entries'] if row['role'] == 'skill']
+        # At this pin, the 59 Claude variants agree with the source flags; Benny uses the three source skills.
+        self.assertEqual(catalog['commit'], '41e400932eca14f289e7db717a70455256b6d388')
+        self.assertEqual(len({row['metadata']['name'] for row in entries}), 62)
+        auto = set()
+        for row in entries:
+            name = row['metadata']['name']
+            with self.subTest(skill=name):
+                local = pstack_help.ROOT / 'skills' / name / 'SKILL.md'
+                metadata, _, _ = parse_markdown(local.read_text(encoding='utf-8'))
+                self.assertEqual(metadata['name'], name)
+                expected = row['metadata'].get('disable-model-invocation', 'false')
+                self.assertEqual(metadata.get('disable-model-invocation', 'false'), expected)
+                if expected == 'false':
+                    auto.add(name)
+        self.assertEqual(auto, {'setup-pstack'})
+        for name, expected in (
+            ('typescript-best-practices', ['paths: ["**/*.ts", "**/*.tsx"]']),
+            ('poteto-mode', ['icon: crown', 'color: yellow']),
+        ):
+            header = (pstack_help.ROOT / 'skills' / name / 'SKILL.md').read_text().split('\n---\n', 1)[0]
+            for line in expected:
+                self.assertIn(line, header.splitlines())
+
     def test_all_pinned_principles_reach_a_real_stage_with_individual_provenance(self):
         catalog = pstack_help._load_catalog()
         expected = {entry['source'] for entry in catalog['entries']

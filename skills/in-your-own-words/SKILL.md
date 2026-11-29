@@ -1,6 +1,7 @@
 ---
 name: in-your-own-words
 description: Restate the user's goal, underlying problem, constraints and unknowns with citations to the original request.
+disable-model-invocation: true
 ---
 
 # in-your-own-words

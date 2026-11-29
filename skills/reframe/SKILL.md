@@ -1,6 +1,7 @@
 ---
 name: reframe
 description: Connect a request and selected source to verified terminology, related methods and a more precise task brief.
+disable-model-invocation: true
 ---
 
 # reframe

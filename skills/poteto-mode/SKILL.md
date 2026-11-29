@@ -2,6 +2,8 @@
 name: poteto-mode
 description: Select a pinned pstack playbook, record its goal and chosen stages, and execute the approved iBoard adapters.
 disable-model-invocation: true
+icon: crown
+color: yellow
 ---
 
 # Poteto mode
