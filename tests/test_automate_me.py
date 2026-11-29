@@ -45,17 +45,21 @@ class AutomateMeTests(unittest.TestCase):
     def test_repeated_conventions_need_cross_session_support_then_explicit_selection(self):
         captured=self.collect(self.files())
         data=cli.read(captured['path'])
-        self.assertEqual(data['sources'][0]['omitted_long_turns'],1)
-        self.assertEqual(captured['turns'],2)
+        self.assertEqual(data['sources'][0]['omitted_long_turns'],0)
+        self.assertEqual(captured['turns'],4)
 
         def judge(prompt, model, timeout):
             if '"signals":[' in prompt and 'week of user messages' in prompt:
                 self.assertNotIn(str(self.repo), prompt)
                 self.assertNotIn('tool_result', prompt)
                 self.assertNotIn('system-reminder', prompt)
-                ident='U1' if '"U1":' in prompt else 'U2'
+                ident='U1' if '"U1":' in prompt else 'U4'
                 return {'signals':[{'area':'verification','direction':'supports',
                                     'statement':'Retain the execution evidence.', 'evidence':[ident]}]}
+            if prompt.startswith('Independently check'):
+                return {'assessments':[{'id':'P1', 'verdict':'retain', 'reason':'Two separate requests.',
+                    'quotes':[{'id':'U1', 'quote':'Keep baseline evidence.'},
+                              {'id':'U4', 'quote':'Keep the original and candidate evidence.'}]}]}
             return {'patterns':[
                 {'area':'verification','rule':'Keep the baseline and candidate evidence.', 'signals':['S1','S2']},
                 {'area':'verification','rule':'Adopt a sample that appears only once.', 'signals':['S1']},

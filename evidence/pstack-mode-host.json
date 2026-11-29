@@ -1,0 +1,34 @@
+{
+  "host": "2.1.285 (Claude Code)",
+  "scope": "Temporary projects and personal config only. One initialize request per layout; no inference requested.",
+  "proposal_sha256": "df2ea0f12cd92098c493cb4f41be9d1d78334f03001261f94e742ea91d1981a6",
+  "withheld_selection": "preference P2 was withheld: The user later withdrew the standing preference.",
+  "approved_rule": "Include the exact tested Git commit in every release handoff.",
+  "skill_text": "---\nname: river-mode\ndescription: \"Use when asked for /river-mode or to work in the style of river.\"\ndisable-model-invocation: true\n---\n\n# river-mode\n\n## Delivery\n\n- Include the exact tested Git commit in every release handoff.\n",
+  "placements": [
+    {
+      "scope": "project",
+      "layout": "river-mode/SKILL.md",
+      "listed": true,
+      "draft_sha256": "ef8ba469b5c1e4acdd251f864480da433cb463e0ba32752cea5abf08edff0e02"
+    },
+    {
+      "scope": "project",
+      "layout": "river/river-mode/SKILL.md",
+      "listed": false,
+      "draft_sha256": "ef8ba469b5c1e4acdd251f864480da433cb463e0ba32752cea5abf08edff0e02"
+    },
+    {
+      "scope": "personal",
+      "layout": "river-mode/SKILL.md",
+      "listed": true,
+      "draft_sha256": "ef8ba469b5c1e4acdd251f864480da433cb463e0ba32752cea5abf08edff0e02"
+    },
+    {
+      "scope": "personal",
+      "layout": "river/river-mode/SKILL.md",
+      "listed": false,
+      "draft_sha256": "ef8ba469b5c1e4acdd251f864480da433cb463e0ba32752cea5abf08edff0e02"
+    }
+  ]
+}

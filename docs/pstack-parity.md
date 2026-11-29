@@ -273,7 +273,7 @@ Arena 在 Codex 明确返回 `model_not_found` 时按批准顺序启用候补，
 
 [`make-bot-ui`](../skills/make-bot-ui/SKILL.md) 将按钮关联到明确选择的任务或固定哈希的工作流。面板服务器带着服务端密钥转发小型 JSON。原生接收端保存正文摘要和唤醒记录，同一请求只派发一次。失败请求保留原数据供单独唤醒处理。支持连接已有 Cursor webhook，并可使用已登录的 Tailscale 节点访问。真实 Cursor 账户、私网跨设备访问及其审批过程仍需单独实测。
 
-[`workbench.automate_me`](../skills/automate-me/SKILL.md) 从明确选定的 Claude Code 会话生成个人模式技能草稿。收集阶段生成带会话行号的本地证据，模型只收到批准范围内的用户文本。重复习惯须有不同周和不同会话的依据。草稿纳入确认的建议和直接规则，可在保留其他条目的前提下更新已有技能。
+[`workbench.automate_me`](../skills/automate-me/SKILL.md) 从选定项目的 Claude Code 或 Cursor 会话中提取用户反复表达的工作习惯。默认按周检查，也可以显式按独立会话分组。相同会话中的重复消息不能单独支持一条长期规则。终审读取所有入选用户文字，逐项引用原话，并保存保留或撤回的理由。只有用户确认的条目和直接指定的规则才进入草稿。[三周对照实验](../evidence/pstack-mode-preferences.json)保留了“注明测试提交”，拦住了已撤回的评审前缀。[Claude Code 加载实测](../evidence/pstack-mode-host.json)覆盖了项目和个人技能目录的两种布局。
 
 [`workbench.reflect`](../skills/reflect/SKILL.md) 把指定的一次会话复盘转成技能修订及待办。正文修订绑定会话中使用的技能，漏触发场景调整描述。应用前核对批准的行、原技能和现有副本，再在 Claude 项目或用户技能目录写入。
 

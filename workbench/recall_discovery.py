@@ -15,10 +15,10 @@ MAX_PROJECT_BYTES = 45_000_000
 HEADER_LIMIT = 65536
 
 
-def _locations(host, repo, home):
+def _locations(host, repo, home, *, claude_config=None):
     slug = repo.as_posix().lstrip('/').replace('/', '-')
     if host == 'claude':
-        path = home/'.claude/projects'/re.sub(r'[^A-Za-z0-9-]', '-', repo.as_posix())
+        path = (claude_config or home/'.claude')/'projects'/re.sub(r'[^A-Za-z0-9-]', '-', repo.as_posix())
         return [(path, '*.jsonl')]
     if host == 'cursor':
         return [(home/'.cursor/projects'/slug/'agent-transcripts', '*/*.jsonl')]
@@ -64,10 +64,12 @@ def find_session(host, repo, ident):
 
 def discover(host, repo, start, current, *, home=None):
     """Return candidate paths and audit counts, keeping other project content unread."""
+    configured = os.getenv('CLAUDE_CONFIG_DIR') if host == 'claude' and home is None else None
+    claude_config = Path(configured).expanduser() if configured else None
     home = Path.home() if home is None else Path(home)
     found, skipped = [], []
     scanned, selected_bytes, roots = 0, 0, 0
-    for location, pattern in _locations(host, repo, home):
+    for location, pattern in _locations(host, repo, home, claude_config=claude_config):
         if not location.is_dir() or location.is_symlink():
             continue
         roots += 1

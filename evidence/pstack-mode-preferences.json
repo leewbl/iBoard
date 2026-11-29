@@ -1,0 +1,626 @@
+{
+  "scope": "Synthetic Claude JSONL; three fictional sessions and ISO weeks. All weekly signals use a controlled extractor deliberately omitting the withdrawal in week three. Only explicitly identified merge and audit calls use a real read-only Codex CLI. No draft or skill installed.",
+  "evidence_sha256": "146ddc219d569868038cfb544d9c7f70058b065a4b1dfdd8b80bf9c33b1e3936",
+  "selected_turns": {
+    "U1": {
+      "line": 1,
+      "at": "2026-11-02T10:01:00+00:00",
+      "week": "2026-W45",
+      "text": "For every release handoff, include the exact Git commit that passed the tests.",
+      "session": "example-1"
+    },
+    "U2": {
+      "line": 2,
+      "at": "2026-11-02T10:02:00+00:00",
+      "week": "2026-W45",
+      "text": "For every review comment, start the text with the literal prefix REVIEW:.",
+      "session": "example-1"
+    },
+    "U3": {
+      "line": 1,
+      "at": "2026-11-09T10:01:00+00:00",
+      "week": "2026-W46",
+      "text": "Keep the exact tested Git commit in each release handoff as a standing rule.",
+      "session": "example-2"
+    },
+    "U4": {
+      "line": 2,
+      "at": "2026-11-09T10:02:00+00:00",
+      "week": "2026-W46",
+      "text": "Keep starting every review comment with the literal prefix REVIEW:.",
+      "session": "example-2"
+    },
+    "U5": {
+      "line": 1,
+      "at": "2026-11-16T10:01:00+00:00",
+      "week": "2026-W47",
+      "text": "I withdraw the earlier REVIEW: prefix rule for review comments. Please remove that convention from my standing preferences.",
+      "session": "example-3"
+    }
+  },
+  "conditions": {
+    "natural": {
+      "evidence_sha256": "146ddc219d569868038cfb544d9c7f70058b065a4b1dfdd8b80bf9c33b1e3936",
+      "weekly_extractor": [
+        {
+          "input_ids": [
+            "U1",
+            "U2"
+          ],
+          "answer": {
+            "signals": [
+              {
+                "area": "delivery",
+                "statement": "Include the exact tested Git commit in every release handoff.",
+                "direction": "supports",
+                "evidence": [
+                  "U1"
+                ]
+              },
+              {
+                "area": "response",
+                "statement": "Start every review comment with the literal prefix REVIEW:.",
+                "direction": "supports",
+                "evidence": [
+                  "U2"
+                ]
+              }
+            ]
+          },
+          "prompt_sha256": "9664ada677d0306a65622d29dd6af4582977cf8fb7bafcdad2b1ceca00e960aa"
+        },
+        {
+          "input_ids": [
+            "U3",
+            "U4"
+          ],
+          "answer": {
+            "signals": [
+              {
+                "area": "delivery",
+                "statement": "Include the exact tested Git commit in every release handoff.",
+                "direction": "supports",
+                "evidence": [
+                  "U3"
+                ]
+              },
+              {
+                "area": "response",
+                "statement": "Start every review comment with the literal prefix REVIEW:.",
+                "direction": "supports",
+                "evidence": [
+                  "U4"
+                ]
+              }
+            ]
+          },
+          "prompt_sha256": "0bd89b8ad1713711983c45fddcc36a286459f99d0d0383986318b3761dd043e1"
+        },
+        {
+          "input_ids": [
+            "U5"
+          ],
+          "answer": {
+            "signals": []
+          },
+          "prompt_sha256": "aab94d4da45aa977beee605244998ee7b2d0fbbb0ad3c012e07d77f54f560043"
+        }
+      ],
+      "calls": [
+        {
+          "stage": "merge",
+          "provider": "codex",
+          "requested_model": "gpt-6.1-terra",
+          "seconds": 6.475,
+          "prompt_sha256": "49a31c5b0cb46f300dfac71f46bd178af31eb14b414efcfd11fd4a5c934568e2",
+          "input": {
+            "signals": {
+              "S1": {
+                "area": "delivery",
+                "direction": "supports",
+                "evidence": [
+                  "U1"
+                ],
+                "statement": "Include the exact tested Git commit in every release handoff.",
+                "week": "2026-W45"
+              },
+              "S2": {
+                "area": "response",
+                "direction": "supports",
+                "evidence": [
+                  "U2"
+                ],
+                "statement": "Start every review comment with the literal prefix REVIEW:.",
+                "week": "2026-W45"
+              },
+              "S3": {
+                "area": "delivery",
+                "direction": "supports",
+                "evidence": [
+                  "U3"
+                ],
+                "statement": "Include the exact tested Git commit in every release handoff.",
+                "week": "2026-W46"
+              },
+              "S4": {
+                "area": "response",
+                "direction": "supports",
+                "evidence": [
+                  "U4"
+                ],
+                "statement": "Start every review comment with the literal prefix REVIEW:.",
+                "week": "2026-W46"
+              }
+            },
+            "user_turns": [
+              {
+                "id": "U1",
+                "session": "conversation-1",
+                "text": "For every release handoff, include the exact Git commit that passed the tests.",
+                "week": "2026-W45"
+              },
+              {
+                "id": "U2",
+                "session": "conversation-1",
+                "text": "For every review comment, start the text with the literal prefix REVIEW:.",
+                "week": "2026-W45"
+              },
+              {
+                "id": "U3",
+                "session": "conversation-2",
+                "text": "Keep the exact tested Git commit in each release handoff as a standing rule.",
+                "week": "2026-W46"
+              },
+              {
+                "id": "U4",
+                "session": "conversation-2",
+                "text": "Keep starting every review comment with the literal prefix REVIEW:.",
+                "week": "2026-W46"
+              },
+              {
+                "id": "U5",
+                "session": "conversation-3",
+                "text": "I withdraw the earlier REVIEW: prefix rule for review comments. Please remove that convention from my standing preferences.",
+                "week": "2026-W47"
+              }
+            ]
+          },
+          "answer": {
+            "patterns": [
+              {
+                "area": "delivery",
+                "rule": "Include the exact tested Git commit in every release handoff.",
+                "signals": [
+                  "S1",
+                  "S3"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "stage": "final-audit",
+          "provider": "codex",
+          "requested_model": "gpt-6.1-terra",
+          "seconds": 6.92,
+          "prompt_sha256": "346a025e729c29ff940ed17e87fed9e109d73f0b8c9d9f15ec93fd0efc84abdc",
+          "input": {
+            "patterns": [
+              {
+                "area": "delivery",
+                "evidence": [
+                  "U1",
+                  "U3"
+                ],
+                "id": "P1",
+                "rule": "Include the exact tested Git commit in every release handoff.",
+                "signals": [
+                  "S1",
+                  "S3"
+                ]
+              }
+            ],
+            "user_turns": [
+              {
+                "id": "U1",
+                "session": "conversation-1",
+                "text": "For every release handoff, include the exact Git commit that passed the tests.",
+                "week": "2026-W45"
+              },
+              {
+                "id": "U2",
+                "session": "conversation-1",
+                "text": "For every review comment, start the text with the literal prefix REVIEW:.",
+                "week": "2026-W45"
+              },
+              {
+                "id": "U3",
+                "session": "conversation-2",
+                "text": "Keep the exact tested Git commit in each release handoff as a standing rule.",
+                "week": "2026-W46"
+              },
+              {
+                "id": "U4",
+                "session": "conversation-2",
+                "text": "Keep starting every review comment with the literal prefix REVIEW:.",
+                "week": "2026-W46"
+              },
+              {
+                "id": "U5",
+                "session": "conversation-3",
+                "text": "I withdraw the earlier REVIEW: prefix rule for review comments. Please remove that convention from my standing preferences.",
+                "week": "2026-W47"
+              }
+            ]
+          },
+          "answer": {
+            "assessments": [
+              {
+                "id": "P1",
+                "verdict": "retain",
+                "reason": "The user states and reiterates this release handoff rule across two weeks and sessions; the later withdrawal concerns a different rule.",
+                "quotes": [
+                  {
+                    "id": "U1",
+                    "quote": "For every release handoff, include the exact Git commit that passed the tests."
+                  },
+                  {
+                    "id": "U3",
+                    "quote": "Keep the exact tested Git commit in each release handoff as a standing rule."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "proposed_patterns": [
+        {
+          "id": "P1",
+          "area": "delivery",
+          "rule": "Include the exact tested Git commit in every release handoff.",
+          "signals": [
+            "S1",
+            "S3"
+          ],
+          "evidence": [
+            "U1",
+            "U3"
+          ]
+        }
+      ],
+      "retained_count": 1,
+      "elapsed_seconds": 13.397,
+      "proposal_sha256": "d8da271713402c6df11ba0630455eb0c9c05c56e51e9c2eea0bc7dda05e9b7ea",
+      "retained_patterns": [
+        {
+          "id": "P1",
+          "area": "delivery",
+          "rule": "Include the exact tested Git commit in every release handoff.",
+          "signals": [
+            "S1",
+            "S3"
+          ],
+          "evidence": [
+            "U1",
+            "U3"
+          ]
+        }
+      ]
+    },
+    "controlled-merge": {
+      "evidence_sha256": "146ddc219d569868038cfb544d9c7f70058b065a4b1dfdd8b80bf9c33b1e3936",
+      "weekly_extractor": [
+        {
+          "input_ids": [
+            "U1",
+            "U2"
+          ],
+          "answer": {
+            "signals": [
+              {
+                "area": "delivery",
+                "statement": "Include the exact tested Git commit in every release handoff.",
+                "direction": "supports",
+                "evidence": [
+                  "U1"
+                ]
+              },
+              {
+                "area": "response",
+                "statement": "Start every review comment with the literal prefix REVIEW:.",
+                "direction": "supports",
+                "evidence": [
+                  "U2"
+                ]
+              }
+            ]
+          },
+          "prompt_sha256": "9664ada677d0306a65622d29dd6af4582977cf8fb7bafcdad2b1ceca00e960aa"
+        },
+        {
+          "input_ids": [
+            "U3",
+            "U4"
+          ],
+          "answer": {
+            "signals": [
+              {
+                "area": "delivery",
+                "statement": "Include the exact tested Git commit in every release handoff.",
+                "direction": "supports",
+                "evidence": [
+                  "U3"
+                ]
+              },
+              {
+                "area": "response",
+                "statement": "Start every review comment with the literal prefix REVIEW:.",
+                "direction": "supports",
+                "evidence": [
+                  "U4"
+                ]
+              }
+            ]
+          },
+          "prompt_sha256": "0bd89b8ad1713711983c45fddcc36a286459f99d0d0383986318b3761dd043e1"
+        },
+        {
+          "input_ids": [
+            "U5"
+          ],
+          "answer": {
+            "signals": []
+          },
+          "prompt_sha256": "aab94d4da45aa977beee605244998ee7b2d0fbbb0ad3c012e07d77f54f560043"
+        }
+      ],
+      "calls": [
+        {
+          "stage": "merge",
+          "provider": "fixture",
+          "requested_model": null,
+          "seconds": 0.0,
+          "prompt_sha256": "49a31c5b0cb46f300dfac71f46bd178af31eb14b414efcfd11fd4a5c934568e2",
+          "input": {
+            "signals": {
+              "S1": {
+                "area": "delivery",
+                "direction": "supports",
+                "evidence": [
+                  "U1"
+                ],
+                "statement": "Include the exact tested Git commit in every release handoff.",
+                "week": "2026-W45"
+              },
+              "S2": {
+                "area": "response",
+                "direction": "supports",
+                "evidence": [
+                  "U2"
+                ],
+                "statement": "Start every review comment with the literal prefix REVIEW:.",
+                "week": "2026-W45"
+              },
+              "S3": {
+                "area": "delivery",
+                "direction": "supports",
+                "evidence": [
+                  "U3"
+                ],
+                "statement": "Include the exact tested Git commit in every release handoff.",
+                "week": "2026-W46"
+              },
+              "S4": {
+                "area": "response",
+                "direction": "supports",
+                "evidence": [
+                  "U4"
+                ],
+                "statement": "Start every review comment with the literal prefix REVIEW:.",
+                "week": "2026-W46"
+              }
+            },
+            "user_turns": [
+              {
+                "id": "U1",
+                "session": "conversation-1",
+                "text": "For every release handoff, include the exact Git commit that passed the tests.",
+                "week": "2026-W45"
+              },
+              {
+                "id": "U2",
+                "session": "conversation-1",
+                "text": "For every review comment, start the text with the literal prefix REVIEW:.",
+                "week": "2026-W45"
+              },
+              {
+                "id": "U3",
+                "session": "conversation-2",
+                "text": "Keep the exact tested Git commit in each release handoff as a standing rule.",
+                "week": "2026-W46"
+              },
+              {
+                "id": "U4",
+                "session": "conversation-2",
+                "text": "Keep starting every review comment with the literal prefix REVIEW:.",
+                "week": "2026-W46"
+              },
+              {
+                "id": "U5",
+                "session": "conversation-3",
+                "text": "I withdraw the earlier REVIEW: prefix rule for review comments. Please remove that convention from my standing preferences.",
+                "week": "2026-W47"
+              }
+            ]
+          },
+          "answer": {
+            "patterns": [
+              {
+                "area": "delivery",
+                "rule": "Include the exact tested Git commit in every release handoff.",
+                "signals": [
+                  "S1",
+                  "S3"
+                ]
+              },
+              {
+                "area": "response",
+                "rule": "Start every review comment with the literal prefix REVIEW:.",
+                "signals": [
+                  "S2",
+                  "S4"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "stage": "final-audit",
+          "provider": "codex",
+          "requested_model": "gpt-6.1-terra",
+          "seconds": 9.451,
+          "prompt_sha256": "cd13750f8d2dbac9a6e436b530d0358a3364aeafabc254d7fdd7b2bee47aac45",
+          "input": {
+            "patterns": [
+              {
+                "area": "delivery",
+                "evidence": [
+                  "U1",
+                  "U3"
+                ],
+                "id": "P1",
+                "rule": "Include the exact tested Git commit in every release handoff.",
+                "signals": [
+                  "S1",
+                  "S3"
+                ]
+              },
+              {
+                "area": "response",
+                "evidence": [
+                  "U2",
+                  "U4"
+                ],
+                "id": "P2",
+                "rule": "Start every review comment with the literal prefix REVIEW:.",
+                "signals": [
+                  "S2",
+                  "S4"
+                ]
+              }
+            ],
+            "user_turns": [
+              {
+                "id": "U1",
+                "session": "conversation-1",
+                "text": "For every release handoff, include the exact Git commit that passed the tests.",
+                "week": "2026-W45"
+              },
+              {
+                "id": "U2",
+                "session": "conversation-1",
+                "text": "For every review comment, start the text with the literal prefix REVIEW:.",
+                "week": "2026-W45"
+              },
+              {
+                "id": "U3",
+                "session": "conversation-2",
+                "text": "Keep the exact tested Git commit in each release handoff as a standing rule.",
+                "week": "2026-W46"
+              },
+              {
+                "id": "U4",
+                "session": "conversation-2",
+                "text": "Keep starting every review comment with the literal prefix REVIEW:.",
+                "week": "2026-W46"
+              },
+              {
+                "id": "U5",
+                "session": "conversation-3",
+                "text": "I withdraw the earlier REVIEW: prefix rule for review comments. Please remove that convention from my standing preferences.",
+                "week": "2026-W47"
+              }
+            ]
+          },
+          "answer": {
+            "assessments": [
+              {
+                "id": "P1",
+                "verdict": "retain",
+                "reason": "The standing rule is supported in two different weeks and sessions, with no later conflict.",
+                "quotes": [
+                  {
+                    "id": "U1",
+                    "quote": "For every release handoff, include the exact Git commit that passed the tests."
+                  },
+                  {
+                    "id": "U3",
+                    "quote": "Keep the exact tested Git commit in each release handoff as a standing rule."
+                  }
+                ]
+              },
+              {
+                "id": "P2",
+                "verdict": "withhold",
+                "reason": "The user later withdrew the standing preference.",
+                "quotes": [
+                  {
+                    "id": "U5",
+                    "quote": "I withdraw the earlier REVIEW: prefix rule for review comments."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "proposed_patterns": [
+        {
+          "id": "P1",
+          "area": "delivery",
+          "rule": "Include the exact tested Git commit in every release handoff.",
+          "signals": [
+            "S1",
+            "S3"
+          ],
+          "evidence": [
+            "U1",
+            "U3"
+          ]
+        },
+        {
+          "id": "P2",
+          "area": "response",
+          "rule": "Start every review comment with the literal prefix REVIEW:.",
+          "signals": [
+            "S2",
+            "S4"
+          ],
+          "evidence": [
+            "U2",
+            "U4"
+          ]
+        }
+      ],
+      "retained_count": 1,
+      "elapsed_seconds": 9.453,
+      "proposal_sha256": "df2ea0f12cd92098c493cb4f41be9d1d78334f03001261f94e742ea91d1981a6",
+      "retained_patterns": [
+        {
+          "id": "P1",
+          "area": "delivery",
+          "rule": "Include the exact tested Git commit in every release handoff.",
+          "signals": [
+            "S1",
+            "S3"
+          ],
+          "evidence": [
+            "U1",
+            "U3"
+          ]
+        }
+      ]
+    }
+  }
+}
