@@ -92,6 +92,53 @@ class BenchmarkTests(unittest.TestCase):
         for sample in result['samples']:
             self.assertEqual(cli.digest(self.root / 'compare' / sample['report']), sample['sha256'])
 
+    def declare_decision(self):
+        self.spec['decision'] = {
+            'action': 'Adopt the candidate if it reduces median elapsed time by the material threshold.',
+            'noise_floor_pct': 5, 'noise_basis': 'Expected upper bound from idle-host repeatability trials.'}
+
+    def test_explanation_requires_a_predeclared_decision_and_noise_floor(self):
+        with self.assertRaisesRegex(ValueError, 'decision'):
+            self.invoke('undeclared', explain_number=True)
+        self.assertFalse(self.calls)
+        self.declare_decision()
+        self.spec['decision']['noise_floor_pct'] = True
+        with self.assertRaisesRegex(ValueError, 'noise floor'):
+            self.invoke('invalid', explain_number=True)
+        self.assertFalse(self.calls)
+
+    def test_disjoint_ranges_with_an_outlier_cannot_authorize_a_decision(self):
+        self.declare_decision()
+        self.base_times = [100, 100, 100, 101, 145]
+        self.candidate_times = [90, 90, 90, 90, 91]
+        report = self.invoke('noisy', explain_number=True)
+        self.assertEqual(report['outcome'], 'inconclusive')
+        result = report['comparisons']['workload']
+        self.assertEqual(result['spread_pct'], 45)
+        self.assertEqual(result['delta_pct'], 10)
+        self.assertEqual(result['observed'], 'inconclusive')
+        self.assertIn('spread', ' '.join(report['issues']))
+        self.assertEqual(len(report['samples']), 10)
+        self.assertEqual(report['decision'], self.spec['decision'])
+
+    def test_predeclared_noise_floor_and_observed_spread_are_separate(self):
+        self.declare_decision()
+        self.spec['decision']['noise_floor_pct'] = 12
+        self.base_times = [100] * 5
+        self.candidate_times = [90] * 5
+        report = self.invoke('below-floor', explain_number=True)
+        self.assertEqual(report['outcome'], 'no-measurable-difference')
+        self.assertEqual(report['comparisons']['workload']['spread_pct'], 0)
+        self.spec['decision']['noise_floor_pct'] = 5
+        self.assertEqual(self.invoke('above-floor')['outcome'], 'faster')
+
+    def test_same_commit_control_with_excess_spread_is_inconclusive(self):
+        self.declare_decision()
+        self.base_times = [90, 100, 101, 110, 99]
+        report = self.invoke('noisy-control', revision=self.base)
+        self.assertEqual(report['outcome'], 'inconclusive')
+        self.assertIn('same-commit', ' '.join(report['issues']))
+
     def test_same_commit_overlapping_samples_do_not_claim_a_benefit(self):
         result = self.invoke('control', revision=self.base)
         self.assertEqual(result['outcome'], 'no-measurable-difference')

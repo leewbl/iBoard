@@ -97,6 +97,23 @@ class PerfIssueTests(unittest.TestCase):
         with self.assertRaisesRegex(cli.WorkbenchError, 'digest changed'):
             perf_issue.require(data, head)
 
+    def test_delivery_recomputes_the_declared_noise_rule_from_raw_samples(self):
+        self.spec['decision'] = {'action': 'Keep the candidate when the timed operation is materially faster.',
+                                 'noise_floor_pct': 4, 'noise_basis': 'Quiet host, fixed fixture.'}
+        self.freeze()
+        head = self.edit()
+        ref, metric = self.compare(head)
+        data = {**cli.read(self.task), 'performance_result': ref}
+        self.assertEqual(perf_issue.require(data, head), metric)
+        path = self.root / 'after' / 'result.json'
+        score = cli.read(path)
+        self.assertEqual(score['comparisons']['workload']['spread_pct'], 0)
+        score['comparisons']['workload']['spread_pct'] = 20
+        cli.write(path, score)
+        data['performance_result'] = {**ref, 'sha256': cli.digest(path)}
+        with self.assertRaisesRegex(cli.WorkbenchError, 'inconsistent'):
+            perf_issue.require(data, head)
+
     def test_component_gain_cannot_hide_a_user_path_regression(self):
         self.spec.update(scope='component', end_to_end={**self.spec['workload'], 'helper': 'user.mjs'})
         self.freeze()

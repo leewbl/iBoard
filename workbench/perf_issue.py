@@ -85,8 +85,10 @@ def _audit(repo, ref, base, head, spec, helpers, memory):
                  'profile summary does not match the raw measured limiter')
         profiles[side] = profile
         times.append(datetime.fromisoformat(raw['started_at']))
-    comparisons = {lane: benchmark._compare(values[lane], spec['minimum_delta_pct']) for lane in lanes}
-    _require(times == sorted(times) and score['comparisons'] == comparisons
+    comparisons = {lane: benchmark._compare(values[lane], spec, control=base == head) for lane in lanes}
+    _require(all(row['observed'] != 'inconclusive' for row in comparisons.values())
+             and score.get('decision') == spec.get('decision')
+             and times == sorted(times) and score['comparisons'] == comparisons
              and score['outcome'] == comparisons['workload']['observed'], 'performance result is inconsistent')
     return {'images': images, 'profiles': profiles, 'comparisons': comparisons,
             'first': times[0], 'last': times[-1]}

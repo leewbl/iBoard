@@ -35,7 +35,7 @@ def _helper_name(value):
 def _load(path):
     spec = _bounded_json(path, 64_000)
     required = {"claim", "scope", "configuration", "production_tuning", "minimum_delta_pct", "rounds", "workload"}
-    if not isinstance(spec, dict) or required - spec.keys() or spec.keys() - required - {"profile", "end_to_end"}:
+    if not isinstance(spec, dict) or required - spec.keys() or spec.keys() - required - {"profile", "end_to_end", "decision"}:
         raise ValueError("benchmark contract is missing fields or has unknown fields")
     for key in ("claim", "configuration"):
         project_verify._text(spec[key], key)
@@ -46,6 +46,13 @@ def _load(path):
     if type(spec["rounds"]) is not int or not 5 <= spec["rounds"] <= 30:
         raise ValueError("run five to thirty alternating rounds")
     _number(spec["minimum_delta_pct"], 0.01, 100, "minimum material difference")
+    if "decision" in spec:
+        rule = spec["decision"]
+        if not isinstance(rule, dict) or set(rule) != {"action", "noise_floor_pct", "noise_basis"}:
+            raise ValueError("a decision needs its action, expected noise floor and basis")
+        project_verify._text(rule["action"], "decision")
+        project_verify._text(rule["noise_basis"], "noise basis")
+        _number(rule["noise_floor_pct"], 0, 100, "noise floor")
     if "profile" in spec:
         _helper_name(spec["profile"])
     if "end_to_end" in spec and spec["scope"] != "component":
@@ -99,16 +106,31 @@ def _measurement(raw, job, *, kind="iboard-benchmark"):
     return result
 
 
-def _compare(timings, threshold):
+def _compare(timings, spec, *, control):
+    threshold = spec["minimum_delta_pct"]
     base, candidate = timings["baseline"], timings["candidate"]
     baseline, head = median(base), median(candidate)
     gap = 100 * (baseline - head) / baseline
     faster = gap >= threshold and max(candidate) < min(base)
     slower = gap <= -threshold and min(candidate) > max(base)
-    return {"baseline": {"median_ms": baseline, "range_ms": [min(base), max(base)]},
-            "candidate": {"median_ms": head, "range_ms": [min(candidate), max(candidate)]},
-            "delta_pct": gap, "rounds_per_side": len(base),
-            "observed": "faster" if faster else "slower" if slower else "no-measurable-difference"}
+    result = {
+        "baseline": {"median_ms": baseline, "range_ms": [min(base), max(base)]},
+        "candidate": {"median_ms": head, "range_ms": [min(candidate), max(candidate)]},
+        "delta_pct": gap, "rounds_per_side": len(base),
+        "observed": "faster" if faster else "slower" if slower else "no-measurable-difference",
+    }
+
+    if "decision" in spec:
+        floor = spec["decision"]["noise_floor_pct"]
+        spread = 100 * max(max(base) - min(base), max(candidate) - min(candidate)) / baseline
+        result["spread_pct"] = spread
+        if control and max(spread, abs(gap)) > floor:
+            result.update(observed="inconclusive", reason="same-commit drift or spread exceeded the declared noise floor")
+        elif not control and spread > abs(gap):
+            result.update(observed="inconclusive", reason="within-side spread exceeded the observed median effect")
+        elif abs(gap) <= floor:
+            result["observed"] = "no-measurable-difference"
+    return result
 
 
 def _profile(raw, job, repo, commit):
@@ -137,7 +159,7 @@ def _profile(raw, job, repo, commit):
 
 
 def run(*, repo, base, revision, image, manifest, helpers, out, timeout=600, memory_mb=1024,
-        sandbox=run_sandbox, attester=workflow._verified_image, derive=project_triage._derive):
+        explain_number=False, sandbox=run_sandbox, attester=workflow._verified_image, derive=project_triage._derive):
     repo = Path(repo).expanduser().resolve(strict=True)
     commits = {"baseline": cli.sha(repo, base, timeout=10), "candidate": cli.sha(repo, revision, timeout=10)}
     changed = commits["baseline"] != commits["candidate"]
@@ -149,6 +171,8 @@ def run(*, repo, base, revision, image, manifest, helpers, out, timeout=600, mem
         raise ValueError("memory must be 128–8192 MiB")
     project_triage._image_reference(image)
     spec = _load(Path(manifest))
+    if explain_number and "decision" not in spec:
+        raise ValueError("declare the decision and noise floor in the benchmark contract before measuring")
     output = Path(out).expanduser().resolve()
     if output.is_relative_to(repo):
         raise ValueError("keep benchmark evidence outside the target checkout")
@@ -170,6 +194,8 @@ def run(*, repo, base, revision, image, manifest, helpers, out, timeout=600, mem
               "claim": spec["claim"], "commits": commits, "images": {}, "samples": [], "profiles": {},
               "contract_sha256": cli.digest(plan), "host_logical_cpus": os.cpu_count(),
               "host_load_before": os.getloadavg(), "order": "baseline,candidate", "issues": []}
+    if "decision" in spec:
+        result["decision"] = spec["decision"]
     deadline = time.monotonic() + timeout
 
     def remaining():
@@ -212,7 +238,10 @@ def run(*, repo, base, revision, image, manifest, helpers, out, timeout=600, mem
                     measured = _measurement(raw, job)
                     result["samples"][-1]["measurement"] = measured
                     timings[side].append(measured["elapsed_ms"])
-            result["comparisons"][lane] = _compare(timings, spec["minimum_delta_pct"])
+            comparison = _compare(timings, spec, control=not changed)
+            result["comparisons"][lane] = comparison
+            if comparison["observed"] == "inconclusive":
+                raise ValueError(f'{lane}: {comparison["reason"]}')
         if "profile" in spec:
             for side in sides:
                 raw, item = launch("profile", side, spec["profile"])
@@ -247,6 +276,7 @@ def main(argv=None):
         parser.add_argument("--" + name, required=True)
     parser.add_argument("--timeout", type=int, default=600)
     parser.add_argument("--memory-mb", type=int, default=1024)
+    parser.add_argument("--explain-number", action="store_true", help="require a predeclared decision and noise floor")
     args = vars(parser.parse_args(argv))
     try:
         report = run(**args)
