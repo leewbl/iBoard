@@ -56,3 +56,16 @@ Supply a complete original line for each `--constraint` so conditions and negati
 To continue the same request, add `--follow-up update.txt`. Add subsequent updates in order. For a new subject, supply its own `--request` without prior messages. The output is a read-only draft for review. Task execution and publication keep their existing authorization rules. Use `--format json` for citations and unanswered questions in machine-readable form.
 
 For a noisy issue, use the [restatement workflow](../in-your-own-words/SKILL.md) to check the interpretation with the user. The [upstream prompting guide](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/poteto-help/references/prompting.md) also covers design comparisons, evidence during a long run, and preserving explicit stopping conditions.
+
+## Copy a task prompt
+
+List the recipes, then choose one by key. Read its coverage and local entry points before using the prompt with your coding agent.
+
+```sh
+python3 -m workbench.pstack_recipes list
+python3 -m workbench.pstack_recipes show add-compatible-feature \
+  --set 'behavior=add JSON output to the CLI' --set 'existing_output=the existing plain text output'
+python3 -m workbench.pstack_recipes show follow-pr --status-only --prompt-only
+```
+
+The status-only variant asks for outstanding work on the PR. List and show generate text locally. Starting a run or changing anything on GitHub requires a separate workflow.
