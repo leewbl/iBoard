@@ -34,7 +34,7 @@ python3 scripts/update_pstack_catalog.py /path/to/pinned-cursor-plugins --check
 
 99 个有入口的来源中包括 24 条工程原则。直接调用和阶段注入共用一份正文，合计时每条原则只算一次。另有 3 份代理提示词分别用于受委派的阶段、工作者和注释审查，1 份 TypeScript 模式参考进入阶段提示。实际运行证据的粒度是单个行为和使用环境，一个入口可同时包含已实测和只用夹具验证的步骤。例如 [OpenClaw Gateway 故障](../examples/openclaw-186875/README.md) 有真实旧版和候选版的断网对照。Benny 的历史候选复验结合了真实 OpenClaw、GitHub 读取与本机模拟 Slack。PR 栈的远端写入、检查与合并队列仍需真实账号联调。尚无逐项覆盖全部 118 份来源的运行记录，无法计算功能等价率。
 
-在 Claude Code 2.1.285 中加载当前插件，宿主列出了 87 个 iBoard 技能，其中包括固定上游的全部 62 个技能名。`how` 用来追踪运行时调用与归属，`why` 用来查找有文字记录的决定及其依据。两者均可使用同名斜杠命令或调用现有只读调查引擎。这里统计的是可调用入口，各项行为的验证范围见对应记录。[工程原则实测](pstack/principles-agents.md#工程原则) · [how](../skills/how/SKILL.md) · [why](../skills/why/SKILL.md)
+在 Claude Code 2.1.285 中加载当前插件，宿主列出了 87 个 iBoard 技能，其中包括固定上游的全部 62 个技能名。`how` 用来追踪运行时调用与归属，`why` 用来查找有文字记录的决定及其依据。两者均可使用同名斜杠命令或调用现有只读调查引擎。这里统计的是可调用入口，各项行为的验证范围见对应记录。[工程原则实测](pstack/principles-agents.md#工程原则) · [how](../skills/how/SKILL.md) · [why](../skills/why/SKILL.md) · [同一提交上的两种调查结果](../evidence/pstack-how-why.json)
 
 ### 如何独立终审整套对标工作
 
