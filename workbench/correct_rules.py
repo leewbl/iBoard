@@ -124,6 +124,14 @@ def _require_ancestor(repo, ancestor, revision):
             'referenced commit must be an ancestor of the selected revision')
 
 
+def _require_portable_history(repo, row):
+    # A full single-branch clone carries objects reachable from its candidate.
+    # _history checks that each bad revision is the sole parent of its fix.
+    _require_ancestor(repo, row['driver_revision'], row['candidate'])
+    for case in row['spec']['cases']:
+        _require_ancestor(repo, case['fix'], row['candidate'])
+
+
 def _retirement(repo, row, revision, evidence_path, reason):
     project_verify._source_path(evidence_path)
     require(swarm._bounded(reason, 1600) and swarm.SHA.fullmatch(revision), 'supply a retirement revision and reason')
@@ -139,10 +147,11 @@ def _verify_rows(root, rows, revision):
                 {'spec', 'candidate', 'driver_revision', 'driver_sha256', 'report_sha256'}, 'invalid correction row')
         spec = row['spec']
         correct._settings(spec)
-        require(ident == spec['rule']['id'] and spec['schema'] == cli.SCHEMA and
+        require(ident == spec['rule']['id'] and
                 all(swarm.SHA.fullmatch(row[k]) for k in ('candidate', 'driver_revision')) and
                 re.fullmatch(r'[a-f0-9]{64}', row['report_sha256']), 'correction row provenance changed')
         _require_ancestor(root, row['candidate'], revision)
+        _require_portable_history(root, row)
         driver = correct._driver(root, row['driver_revision'], spec['driver']['path'], lambda: 15)
         require(hashlib.sha256(driver).hexdigest() == row['driver_sha256'], 'registered correction driver changed')
         correct._history(root, spec, row['candidate'], lambda: 15)
@@ -234,6 +243,7 @@ def record(plan, sha256, report, report_sha256, repo, *, check=False, previous_s
     rule = approved['spec']['rule']['id']
     row = {key: approved[key] for key in ('spec', 'candidate', 'driver_revision', 'driver_sha256')}
     row['report_sha256'] = report_sha256
+    _require_portable_history(root, row)
     return _update(root, rule, lambda *_: row, previous_sha256, check, row['candidate'])
 
 

@@ -31,7 +31,7 @@ Run the same probe on each historical parent, its repair, and the selected curre
 
 ## Register and enforce the correction
 
-After a successful audit, record the rule in the target project's root `AGENTS.md` and commit that file. Registration checks the proof against the current project HEAD. Each row carries the frozen manifest, probe revision, probe digest and historical report digest. Keep the original run directory if the original observations will be audited later.
+After a successful audit, record the rule in the target project's root `AGENTS.md` and commit that file. Registration checks the proof against the current project HEAD. For a rule that travels with the branch, every cited repair and the probe revision must be reachable from that commit. A replay that relies on an unmerged sibling branch remains an exploratory result. Each row carries the frozen manifest, probe revision, probe digest and historical report digest. Keep the original run directory if the original observations will be audited later.
 
 ```sh
 python3 -m workbench.correct record --repo "$REPO" --plan "$PLAN" --sha256 "$PLAN_SHA" \

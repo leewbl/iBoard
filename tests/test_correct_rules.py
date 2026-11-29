@@ -151,3 +151,62 @@ class RuleTableTests(unittest.TestCase):
         cli.git(self.repo, 'checkout', '-q', self.fixture.current)
         with self.assertRaisesRegex(ValueError, 'ancestor'):
             correct_rules.replay_inputs(self.repo, 'one-path', revision=anchor)
+
+    def prove(self, tag, driver):
+        f = self.fixture
+        manifest = f.root / (tag + '-manifest.json')
+        cli.write(manifest, f.spec)
+        plan = correct.freeze(manifest, self.repo, f.current, driver, f.root / (tag + '-plan.json'))
+        proof = correct.run(**plan, out=f.root / (tag + '-proof'), sandbox=f.sandbox)
+        self.assertEqual(proof['status'], 'proved', proof)
+        return dict(**plan, report=proof['report'], report_sha256=proof['sha256'], repo=self.repo)
+
+    def assert_unpublishable(self, inputs):
+        plan = cli.read(inputs['plan'])
+        with self.assertRaisesRegex(ValueError, 'ancestor'):
+            correct_rules.record(**inputs)
+        self.assertFalse(self.table.exists())
+        # A registry written by an older producer must fail the same check.
+        row = {k: plan[k] for k in ('spec', 'candidate', 'driver_revision', 'driver_sha256')}
+        row['report_sha256'] = inputs['report_sha256']
+        self.table.write_bytes(correct_rules._block({'one-path': row}))
+        with self.assertRaisesRegex(ValueError, 'ancestor'):
+            correct_rules.check(self.repo)
+        self.table.unlink()
+
+    def test_historical_repairs_must_be_merged_before_registration(self):
+        f = self.fixture
+        f.sibling_repairs(inherited=False)
+        self.assert_unpublishable(self.prove('sibling', f.current))
+        cli.git(self.repo, 'merge', '--no-ff', '-m', 'Both histories', 'main')
+        f.current = cli.sha(self.repo, 'HEAD')
+        correct_rules.record(**self.prove('merged', f.current))
+        cli.git(self.repo, 'add', 'AGENTS.md')
+        cli.git(self.repo, 'commit', '-qm', 'Publish reachable rule')
+        other = f.root / 'single-branch'
+        cli.git(f.root, 'clone', '-q', '--single-branch', '-b', 'second-history', self.repo.as_uri(), str(other))
+        self.assertEqual(correct_rules.replay_inputs(other, 'one-path')['spec'], f.spec)
+        replay = correct.check_guard(other, 'one-path', f.root / 'clone-guard', sandbox=f.sandbox)
+        self.assertEqual(replay['status'], 'proved', replay)
+
+    def test_side_branch_driver_stays_exploratory_until_merged(self):
+        cli.git(self.repo, 'checkout', '-qb', 'probe-only')
+        cli.git(self.repo, 'commit', '--allow-empty', '-qm', 'Select probe version')
+        driver = cli.sha(self.repo, 'HEAD')
+        cli.git(self.repo, 'checkout', '-q', 'main')
+        self.assert_unpublishable(self.prove('probe-only', driver))
+
+    def test_invalid_nested_schema_cannot_be_audited_and_registered(self):
+        plan_path = Path(self.approval['plan'])
+        plan = cli.read(plan_path)
+        for schema in (2, True, 1.0):
+            with self.subTest(schema=repr(schema)):
+                plan['spec']['schema'] = schema
+                cli.write(plan_path, plan)
+                digest = cli.digest(plan_path)
+                proof = cli.read(self.proof_path)
+                proof['plan_sha256'] = digest
+                cli.write(self.proof_path, proof)
+                with self.assertRaisesRegex(ValueError, 'schema'):
+                    correct_rules.record(plan_path, digest, self.proof_path, cli.digest(self.proof_path), self.repo)
+                self.assertFalse(self.table.exists())

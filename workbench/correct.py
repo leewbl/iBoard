@@ -53,6 +53,8 @@ def _paths(value):
 
 
 def _settings(spec):
+    _require(isinstance(spec, dict) and type(spec.get('schema')) is int and spec['schema'] == cli.SCHEMA,
+             'unsupported correction manifest schema')
     _require(set(spec) == {'schema', 'rule', 'scope', 'cases', 'driver', 'image', 'seconds'},
              'invalid correction manifest')
     rule = spec['rule']
