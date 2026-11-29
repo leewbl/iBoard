@@ -71,6 +71,36 @@ class SandboxTests(unittest.TestCase):
         self.assertTrue(report["cleanup_confirmed"])
         self.assertEqual(self.calls[-1][0][1:3], ["rm", "--force"])
 
+    def test_impact_overlay_runs_same_command_on_one_read_only_image_file(self):
+        image = 'sha256:' + 'a' * 64
+        data = b"export const state = 'paused';\n"
+        inputs = []
+        def invoke(args, **options):
+            if args[1] == 'create':
+                mount, = [arg for arg in args if arg.endswith('dst=/app/lib/state.mjs,readonly')]
+                source = Path(mount.split(',')[1][4:])
+                self.assertEqual(source.read_bytes(), data)
+                inputs.append(source)
+                self.assertIn(image, args)
+                self.assertIn('--network=none', args)
+            return self.fake(args, **options)
+
+        report = run_sandbox(self.workspace, image, ['node', '/app/observe.mjs'], 10,
+                             invoke=invoke, find_executable=lambda _: '/usr/bin/docker',
+                             workspace_read_only=True, source_root='/app', impact_overlay=('lib/state.mjs', data))
+        self.assertEqual(report['impact_overlay'], {'path': 'lib/state.mjs', 'sha256': hashlib.sha256(data).hexdigest()})
+        self.assertEqual(report['command'], ['node', '/app/observe.mjs'])
+        self.assertTrue(report['cleanup_confirmed'])
+        self.assertFalse(inputs[0].exists())
+
+    def test_impact_overlay_refuses_a_different_mount_scope(self):
+        for path in ('../other', 'lib/../file', '/file', '.git/config', 'lib//file', 'lib/bad,name'):
+            with self.subTest(path=path), self.assertRaises(SandboxError):
+                run_sandbox(self.workspace, 'sha256:' + 'a' * 64, ['node', '/app/check.mjs'], 10,
+                            invoke=self.fake, find_executable=lambda _: '/usr/bin/docker',
+                            workspace_read_only=True, source_root='/app', impact_overlay=(path, b'x'))
+        self.assertEqual(self.calls, [])
+
     def test_focused_regression_mount_is_read_only_pinned_and_discarded(self):
         test_source = b"console.log('hello');\n"
         pinned_id = 'sha256:' + 'a' * 64

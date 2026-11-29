@@ -249,7 +249,8 @@ def run_sandbox(workspace, image, command, timeout, workdir=".", *, memory_mb=20
                 find_executable=shutil.which, screenshot_output=None, source_root="/workspace",
                 workspace_read_only=False, regression_source=None, regression_file=None, profile_output=None,
                 statechart_output=None, pids_limit=256, capture_failure_screenshot=False,
-                recording_output=None, browser_maps_output=None, pin_image=False, measure_process=False):
+                recording_output=None, browser_maps_output=None, pin_image=False, measure_process=False,
+                impact_overlay=None):
     """Return an execution report. The chosen workspace must contain test data only.
 
     ``source_root`` selects the mounted workspace or the verified image source;
@@ -281,6 +282,18 @@ def run_sandbox(workspace, image, command, timeout, workdir=".", *, memory_mb=20
     if capture_failure_screenshot and screenshot_output is None:
         raise SandboxError("failure screenshot capture requires a screenshot output path")
     regression = regression_source is not None or regression_file is not None
+    if impact_overlay is not None:
+        if (not isinstance(impact_overlay, tuple) or len(impact_overlay) != 2
+                or source_root != '/app' or not workspace_read_only or regression
+                or any(v is not None for v in (screenshot_output, profile_output, statechart_output))
+                or not re.fullmatch(r'sha256:[0-9a-f]{64}', image)):
+            raise SandboxError('impact control requires a read-only run in the pinned candidate image')
+        target, contents = impact_overlay
+        if (not isinstance(target, str) or len(target) > 512
+                or not re.fullmatch(r'[A-Za-z0-9_@.-]+(?:/[A-Za-z0-9_@.-]+)*', target)
+                or any(part in ('.', '..', '.git') for part in target.split('/'))
+                or not isinstance(contents, bytes) or not 0 < len(contents) <= 1_000_000):
+            raise SandboxError('invalid single-file impact control')
     if recording_output is not None and (
             screenshot_output is None or source_root != '/app' or not workspace_read_only
             or regression or profile_output is not None or statechart_output is not None
@@ -417,6 +430,13 @@ def run_sandbox(workspace, image, command, timeout, workdir=".", *, memory_mb=20
                 if recording_output is not None:
                     mount.extend(['--env', 'WORKBENCH_RECORDING_PATH=/artifacts/recording.jsonl'])
                 create[create.index('--workdir'):create.index('--workdir')] = mount
+            if impact_overlay is not None:
+                target, contents = impact_overlay
+                asset = Path(regression_dir) / 'impact-source'
+                asset.write_bytes(contents)
+                mount = ['--mount', f'type=bind,src={asset},dst=/app/{target},readonly']
+                create[create.index('--workdir'):create.index('--workdir')] = mount
+                report['impact_overlay'] = {'path': target, 'sha256': hashlib.sha256(contents).hexdigest()}
             if regression_source is not None:
                 asset = Path(regression_dir) / ('check.mjs' if regression_file is None else 'check.ts')
                 asset.write_bytes(regression_source)

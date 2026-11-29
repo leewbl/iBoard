@@ -7,7 +7,8 @@ import re
 import time
 
 from model import codex_review
-from workbench import cli, delivery, interrogate, investigate
+from runner.sandbox import run_sandbox
+from workbench import cli, delivery, impact_control, interrogate, investigate
 from workbench.automate_me import SHA, _digest, _file, _keep, _read, _require
 from workbench.task_lock import locked_task
 
@@ -130,7 +131,7 @@ def _analysis(repo, ref):
 
 
 def _scope(analysis, selected, directory):
-    _require(isinstance(selected, dict) and set(selected) == {'checks', 'required', 'interrogate'},
+    _require(isinstance(selected, dict) and set(selected) - {'controls'} == {'checks', 'required', 'interrogate'},
              'supply check bindings, required fact IDs, and Interrogate settings')
     ids = {row['id'] for row in analysis['facts']}
     checks, required = selected['checks'], selected['required']
@@ -147,7 +148,8 @@ def _scope(analysis, selected, directory):
                  'map each declared probe to exactly one impact fact')
     else:
         _require(config is None, 'an analysis without approved checks has no execution settings')
-    return {'checks': checks, 'required': required, 'interrogate': config}
+    controls = impact_control.normalize(analysis, checks, config, selected.get('controls', {}))
+    return {'checks': checks, 'required': required, 'interrogate': config, 'controls': controls}
 
 
 def _intent(row, scope):
@@ -160,8 +162,23 @@ def _intent(row, scope):
                           'line_text': source['text'].splitlines()[fact['line'] - source['start']],
                           'source_file_changed': source['changed'],
                           'source': f"{source['path']}:{fact['line']}"})
+            if fact['id'] in scope['controls']:
+                rule = scope['controls'][fact['id']]
+                facts[-1]['control'] = rule
+                if 'upstream' in rule:
+                    upstream = rule['upstream']
+                    origin = row['sources'][upstream['source']]
+                    facts[-1]['upstream_source'] = f"{origin['path']}:{upstream['line']}"
     packet = ('Original request:\n' + row['intent'] + '\nVerified candidate diff excerpt:\n' + row['diff_excerpt']
               + '\nSelected impact facts:\n' + json.dumps(facts, ensure_ascii=False))
+    if scope['controls']:
+        packet += ('\nThe paired observations in this review are from the unmodified candidate. Assess '
+                   'whether they establish its ordinary behavior and whether the proposed control tests '
+                   'the cited product condition with the same observer. Withhold approval for unrelated '
+                   'checks, changed assertions, hard-coded outputs, or fixed inputs that skip the changed '
+                   'provider. Check that the observer exercises the relationship claimed in the fact. '
+                   'If those requirements hold, you can clear this stage. A separate mandatory gate '
+                   'runs each change in its own copy and checks each predicted negative observation.')
     _require(len(packet.encode()) <= 8000, 'select less downstream text for the independent reviewers')
     return packet
 
@@ -198,37 +215,75 @@ def _regressions(repo, row, scope, execution, retained):
     return confirmed
 
 
-def _outcome(repo, analysis, scope, execution, *, audit=interrogate.validate_receipt):
+def _reviewed_probes(repo, analysis, scope, execution, directory):
     observations = False
     reason = None
     regressions = set()
     if execution:
+        _require(execution['path'] == str(directory / 'interrogate' / 'result.json'),
+                 'impact review evidence belongs to another run')
         retained = _load(execution, 800000)
         try:
             intent = _intent(analysis, scope)
             _require(retained.get('intent') == intent, 'paired review was for another impact request')
-            audit(execution['path'], retained, repo=repo, baseline=analysis['baseline'], candidate=analysis['candidate'],
-                  request_sha256=_digest(intent.encode()), config=scope['interrogate'])
+            interrogate.validate_receipt(execution['path'], retained, repo=repo, baseline=analysis['baseline'],
+                                         candidate=analysis['candidate'], request_sha256=_digest(intent.encode()),
+                                         config=scope['interrogate'])
             observations = True
         except ERRORS as error:
             cause = retained.get('reason')
             reason = (f'{error}. Runner: {cause}' if isinstance(cause, str) and cause else str(error))[:900]
             regressions = _regressions(repo, analysis, scope, execution, retained)
+    return observations, regressions, reason
+
+
+def _outcome(repo, analysis, scope, execution, directory, receipts, review):
+    observations, regressions, reason = review
+    sensitive, local_effects = set(), set()
+    if observations and scope['controls']:
+        try:
+            sensitive, local_effects = impact_control.verify(repo, analysis, scope, execution, directory, receipts)
+        except ERRORS as error:
+            reason = f'Impact control evidence: {error}'
     facts = {}
+    probes = {p['id']: p for p in scope['interrogate']['probes']} if scope['checks'] else {}
     for row in analysis['facts']:
         proof = scope['checks'].get(row['id'])
         excerpt = analysis['sources'][row['source']]
-        clear = observations and proof is not None
-        status = 'proven' if clear else 'regression-observed' if proof in regressions else 'unproven'
+        status, level = 'unproven', 'source-anchor'
+        if row['id'] in sensitive:
+            status, level = 'proven', 'executed-real-code'
+        elif row['id'] in local_effects and 'upstream' not in scope['controls'][row['id']]:
+            status, level = 'local-effect-observed', 'executed-real-code'
+        elif proof in regressions:
+            status, level = 'probe-mismatch', 'repeatable-probe-output'
         facts[row['id']] = {'surface': row['surface'], 'invariant': row['invariant'], 'risk': row['risk'],
             'likelihood': row['likelihood'], 'impact': row['impact'], 'path': excerpt['path'], 'line': row['line'],
             'outside_diff': not excerpt['changed'], 'probe': proof, 'status': status,
-            'proof_level': 'source-anchor' if status == 'unproven' else 'executed-real-code'}
+            'proof_level': level}
+        if proof:
+            fact = facts[row['id']]
+            fact['check'] = {'command': probes[proof]['command'], 'expected': probes[proof]['marker']}
+            if row['id'] in scope['controls']:
+                control = scope['controls'][row['id']]
+                fact['check']['control_expected'] = control['marker']
+                if 'upstream' in control:
+                    upstream = control['upstream']
+                    source = analysis['sources'][upstream['source']]
+                    fact['check']['upstream'] = {'path': source['path'], 'line': upstream['line'],
+                                                 'expected': upstream['marker']}
+                if status == 'proven':
+                    fact['tested_scope'] = 'provider-and-consumer'
+                elif status == 'local-effect-observed':
+                    fact['tested_scope'] = 'cited-line'
     clear = all(facts[key]['status'] == 'proven' for key in scope['required']) and reason is None
+    if not clear and not reason:
+        missing = [key for key in scope['required'] if facts[key]['status'] != 'proven']
+        reason = 'Required facts lack a passing check and a distinguishing control: ' + ', '.join(missing)
     return ('clear' if clear else 'blocked'), facts, reason
 
 
-def run(*, repo, analysis, sha256, probes, out, runner=interrogate.run):
+def run(*, repo, analysis, sha256, probes, out, runner=interrogate.run, control_sandbox=run_sandbox):
     repo = Path(repo).expanduser().resolve(strict=True)
     ref = _reference(analysis, sha256)
     row = _analysis(repo, ref)
@@ -238,16 +293,25 @@ def run(*, repo, analysis, sha256, probes, out, runner=interrogate.run):
     _require(not directory.is_relative_to(repo), 'keep impact evidence outside the source checkout')
     directory.mkdir(mode=0o700, parents=True, exist_ok=False)
     execution = None
+    control_evidence = {}
     if scope['checks']:
+        deadline = time.monotonic() + scope['interrogate']['seconds']
         prompt = _intent(row, scope)
         receipt = runner(repo=repo, baseline=row['baseline'], candidate=row['candidate'],
                          request_sha256=_digest(prompt.encode()), intent=prompt,
                          config=scope['interrogate'], out=directory / 'interrogate')
         execution = _reference(receipt['report'], receipt['report_sha256'])
-    status, facts, reason = _outcome(repo, row, scope, execution)
+    review = _reviewed_probes(repo, row, scope, execution, directory)
+    if review[0] and scope['controls']:
+        try:
+            control_evidence = impact_control.run(repo, row, scope, execution, directory, sandbox=control_sandbox,
+                                                  seconds_limit=max(0, int(deadline - time.monotonic())))
+        except ERRORS as error:
+            review = (False, set(), f'Impact control could not run: {error}')
+    status, facts, reason = _outcome(repo, row, scope, execution, directory, control_evidence, review)
     report = {'schema': cli.SCHEMA, 'source': SOURCE, 'kind': 'blast-radius', 'analysis': ref,
               'baseline': row['baseline'], 'candidate': row['candidate'], 'intent_sha256': row['intent_sha256'],
-              'scope': scope, 'execution': execution, 'status': status, 'facts': facts, 'reason': reason}
+              'scope': scope, 'execution': execution, 'control_evidence': control_evidence, 'status': status, 'facts': facts, 'reason': reason}
     return {**_keep(directory / 'report.json', report), 'status': status, 'facts': facts, 'reason': reason}
 
 
@@ -266,8 +330,11 @@ def require(data, head, request_path=None):
                  (data['base_commit'], head, original['sha256'])
                  and (report['baseline'], report['candidate'], report['intent_sha256']) ==
                  (row['baseline'], row['candidate'], row['intent_sha256']), 'impact evidence is for another exact task')
-        scope = _scope(row, report['scope'], Path(ref['path']).parent)
-        status, facts, reason = _outcome(data['repo'], row, scope, report['execution'])
+        directory = Path(ref['path']).parent
+        scope = _scope(row, report['scope'], directory)
+        review = _reviewed_probes(data['repo'], row, scope, report['execution'], directory)
+        status, facts, reason = _outcome(data['repo'], row, scope, report['execution'], directory,
+                                         report.get('control_evidence', {}), review)
         _require(status == report['status'] == 'clear' and facts == report['facts'] and reason == report['reason'],
                  'required blast-radius facts are unproven or the evidence changed')
         return report
