@@ -256,6 +256,11 @@ def _events(path, repo, skills, *, expected_session=None):
     return records, sorted(choices), coverage, _digest(raw)
 
 
+def _outside_skills(path, skills):
+    _require(all(not path.is_relative_to(row[key]) for row in skills.values()
+                 for key in ('source', 'destination')), 'write review artifacts outside the selected skill folders')
+
+
 def collect(repo, session, skills, out, *, user_scope=False, expected_session=None):
     repo = Path(repo).expanduser().resolve(strict=True)
     _require(Path(cli.git(repo,'rev-parse','--show-toplevel')).resolve()==repo, 'use the workspace root')
@@ -275,6 +280,7 @@ def collect(repo, session, skills, out, *, user_scope=False, expected_session=No
     _require(size <= MAX_EVIDENCE_BYTES, 'reflection evidence exceeds the snapshot byte limit')
     out=_no_links(out)
     _require(not _in_plugin_cache(out), 'write evidence outside plugin caches')
+    _outside_skills(out, entries)
     return {**_keep(out,packet),'destinations':{key:row['destination'] for key,row in entries.items()},
             'events':len(events)}
 
@@ -316,9 +322,18 @@ def _replacement(item, packet):
     return before
 
 
-def propose(evidence, sha256, out, *, model, timeout=180, reviewer=codex_review.review):
-    from workbench import reflect_review
+def propose(evidence, sha256, out, *, model, timeout=180, reviewer=codex_review.review, blocked_report=None):
+    from workbench import reflect_human, reflect_review
+    out = _no_links(out)
+    _require(not _in_plugin_cache(out) and not out.exists(), 'choose a fresh proposal outside plugin caches')
+    if blocked_report is not None:
+        blocked_report = _no_links(blocked_report)
+        _require(blocked_report != out and not blocked_report.exists() and not _in_plugin_cache(blocked_report),
+                 'choose a distinct fresh rejection report outside plugin caches')
     packet=_load(evidence,sha256,'reflection-evidence')
+    _outside_skills(out, packet['skills'])
+    if blocked_report is not None:
+        _outside_skills(blocked_report, packet['skills'])
     original={name:{'used':name in packet['used'],
                     'lines':{i:line for i,line in enumerate(row['text'].splitlines(),1)}}
               for name,row in packet['skills'].items()}
@@ -332,8 +347,16 @@ def propose(evidence, sha256, out, *, model, timeout=180, reviewer=codex_review.
             '"line":12,"replacement":"new text","evidence":["E1.1"]}],'
             '"rejected":[{"reason":"why no edit","evidence":["E1.1"]}],'
             '"backlog":[{"problem":"what was missed","check":"how to detect it","evidence":["E1.1"]}]}\n')
-    answer, prompt_sha, review, citations = reflect_review.review(packet['events'], original, prompt,
-                                                                 model, timeout, reviewer)
+    source = {'path': str(_file(evidence)), 'sha256': sha256}
+    try:
+        answer, prompt_sha, review, citations = reflect_review.review(packet['events'], original, prompt,
+                                                                     model, timeout, reviewer)
+    except reflect_human.HumanReviewBlocked as error:
+        if blocked_report is not None:
+            _keep(blocked_report, {'schema': cli.SCHEMA, 'kind': 'reflection-blocked', 'source': SOURCE,
+                                   'input': source, 'model': model, 'budget_seconds': timeout,
+                                   'reason': str(error), 'rounds': error.rounds})
+        raise
     _require(isinstance(answer,dict) and set(answer)=={'accepted','rejected','backlog'},'expected three reflection outcomes')
     for label,rows in answer.items():
         _require(isinstance(rows,list) and len(rows)<=10,'keep at most ten findings per outcome')
@@ -355,9 +378,7 @@ def propose(evidence, sha256, out, *, model, timeout=180, reviewer=codex_review.
                 locations.add(loc)
                 item.update(id=f'R{index}',destination=packet['skills'][item['skill']]['destination'])
     record={'schema':cli.SCHEMA,'kind':'reflection-proposal','source':SOURCE,'model':model,
-            'input':{'path':str(_file(evidence)),'sha256':sha256},'prompt_sha256':prompt_sha, 'review':review, **answer}
-    out=_no_links(out)
-    _require(not _in_plugin_cache(out), 'write proposals outside plugin caches')
+            'input':source,'prompt_sha256':prompt_sha, 'review':review, **answer}
     _require(len(json.dumps(record, indent=2, ensure_ascii=False).encode()) + 1 <= 260_000,
              'complete reflection proposal exceeds the evidence file size limit')
     return {**_keep(out,record),'accepted':len(answer['accepted']),'backlog':len(answer['backlog'])}
@@ -452,6 +473,7 @@ def main(argv=None):
     for key in ('evidence','sha256','model','out'):
         plan.add_argument('--'+key,required=True)
     plan.add_argument('--timeout',type=int,default=180)
+    plan.add_argument('--blocked-report', help='retain the drafts and cited objections when revision is rejected')
     finish=sub.add_parser('apply')
     for key in ('proposal','sha256','out'):
         finish.add_argument('--'+key,required=True)

@@ -145,11 +145,152 @@ class ReflectReviewTests(unittest.TestCase):
         self.assertEqual(plan['review']['human_text'], {'count': len(humans), 'sha256': _digest(_encode(humans).encode())})
         self.assertFalse((self.repo / '.claude').exists())
 
-    def test_user_text_that_cannot_fit_final_review_refuses_before_provider_call(self):
+    def oversized_session(self):
         self.packet['events']['E3.1']['role'] = 'user'
         cli.write(self.evidence, self.packet)
-        with self.assertRaisesRegex(ValueError, 'complete user text'):
-            self.run_review(lambda *args: self.fail('reviewer called before human input preflight'))
+
+    def human_review_reply(self, data):
+        if data.get('stage') == 'human-review':
+            wrong = 'files' in data['draft']['accepted'][0]['replacement']
+            objections = []
+            for fragment in data['fragments']:
+                if wrong and fragment['event'] == 'E4.1':
+                    objections.append({'event': 'E4.1', 'quote': fragment['text'],
+                                       'reason': 'The user replaced the earlier file list with a module list.'})
+            return {'draft_sha256': data['draft_sha256'], 'part': data['part'], 'part_key': data['part_key'],
+                    'verdict': 'object' if objections else 'clear', 'objections': objections}
+        if data.get('stage') in ('draft', 'revise'):
+            revised = data['stage'] == 'revise'
+            return {'accepted': [{'skill': 'release', 'kind': 'guidance', 'line': 6, 'problem': 'Unclear detail.',
+                                  'replacement': 'List changed modules.' if revised else 'List all files.',
+                                  'evidence': ['E4.1' if revised else 'E2.1']}], 'backlog': [], 'rejected': []}
+        # The initial pass deliberately omits the late correction.
+        notes = [{'event': 'E2.1', 'quote': 'Always list each file.', 'finding': 'List all files.'}
+                 for fragment in data['fragments'] if fragment['id'] == 'E2.1']
+        return {'part': data['part'], 'part_key': data['part_key'], 'observations': notes}
+
+    def test_oversized_human_text_rechecks_every_fragment_of_the_revised_draft(self):
+        self.oversized_session()
+        passes = {}
+        def reviewer(prompt, model, timeout):
+            data = self.payload(prompt)
+            if data.get('stage') == 'human-review':
+                self.assertEqual(data['draft_sha256'], _digest(_encode(data['draft']).encode()))
+                passes.setdefault(data['draft_sha256'], []).extend(data['fragments'])
+            return self.human_review_reply(data)
+
+        plan = cli.read(self.run_review(reviewer)['path'])
+        self.assertEqual(plan['accepted'][0]['evidence'], ['E4.1'])
+        self.assertEqual(len(passes), 2)
+        rounds = plan['review']['human_review']['rounds']
+        self.assertEqual([r['draft_sha256'] for r in rounds], list(passes))
+        self.assertTrue(all(w['verdict'] == 'clear' for w in rounds[-1]['windows']))
+        for raw in passes.values():
+            texts = {}
+            for row in raw:
+                self.assertEqual(row['role'], 'user')
+                text = texts.get(row['event'], '')
+                self.assertEqual(row['start'], len(text))
+                texts[row['event']] = text + row['text']
+                self.assertEqual(row['end'], len(texts[row['event']]))
+            self.assertEqual(texts, {k: v['text'] for k, v in self.packet['events'].items()})
+        self.assertFalse((self.repo / '.claude').exists())
+
+    def test_foreign_or_missing_human_review_cannot_release_proposal(self):
+        self.oversized_session()
+        for fault in ('wrong draft', 'borrowed quote', 'overlong quote', 'unresolved', 'missing window'):
+            with self.subTest(fault=fault):
+                triggered = []
+                def reviewer(prompt, model, timeout):
+                    data = self.payload(prompt)
+                    result = self.human_review_reply(data)
+                    if data.get('stage') == 'human-review':
+                        if fault == 'wrong draft':
+                            triggered.append(fault)
+                            result['draft_sha256'] = '0' * 64
+                        if fault == 'borrowed quote' and data['part'] == 1:
+                            triggered.append(fault)
+                            result.update(verdict='object', objections=[{'event': 'E4.1',
+                                          'quote': 'Correction: list changed modules only.', 'reason': 'Case.'}])
+                        if fault == 'overlong quote':
+                            row = next((r for r in data['fragments'] if len(r['text']) > 320), None)
+                            if row:
+                                triggered.append(fault)
+                                self.assertIn('320 characters', prompt)
+                                result.update(verdict='object', objections=[{'event': row['event'],
+                                              'quote': row['text'][:321], 'reason': 'Invalid excerpt.'}])
+                        if fault == 'missing window' and data['part'] == 2:
+                            triggered.append(fault)
+                            raise ValueError('provider stopped')
+                        if fault == 'unresolved' and any(f['event'] == 'E4.1' for f in data['fragments']):
+                            triggered.append(data['draft_sha256'])
+                            result.update(verdict='object', objections=[{'event': 'E4.1',
+                                          'quote': 'Correction: list changed modules only.', 'reason': 'Still open.'}])
+                    return result
+                with self.assertRaises(ValueError):
+                    self.run_review(reviewer)
+                self.assertEqual(len(set(triggered)), 2 if fault == 'unresolved' else 1)
+                self.assertFalse(self.out.exists())
+                self.assertFalse((self.repo / '.claude').exists())
+
+    def test_identical_draft_cannot_get_a_second_vote_on_the_same_objection(self):
+        self.oversized_session()
+        drafts = []
+        restarts = []
+        def reviewer(prompt, model, timeout):
+            data = self.payload(prompt)
+            if data.get('stage') == 'draft':
+                drafts.append(self.human_review_reply(data))
+                return drafts[0]
+            if data.get('stage') == 'revise':
+                restarts.append(data['draft_sha256'])
+                return drafts[0]
+            if data.get('stage') == 'human-review' and restarts:
+                self.fail('unchanged draft resubmitted after an objection')
+            return self.human_review_reply(data)
+        diagnostic = self.root / 'blocked.json'
+        with self.assertRaisesRegex(ValueError, 'unchanged'):
+            reflect.propose(self.evidence, cli.digest(self.evidence), self.out, model='gpt-fixture',
+                            timeout=self.limit, reviewer=reviewer, blocked_report=diagnostic)
+        blocked = cli.read(diagnostic)
+        self.assertEqual(blocked['kind'], 'reflection-blocked')
+        self.assertEqual(blocked['input']['sha256'], cli.digest(self.evidence))
+        self.assertEqual(blocked['rounds'][0]['windows'][-1]['objections'][0]['event'], 'E4.1')
+        self.assertEqual(blocked['rounds'][0]['draft_sha256'], blocked['rounds'][1]['draft_sha256'])
+        self.assertFalse(blocked['rounds'][1]['windows'])
+        with self.assertRaisesRegex(ValueError, 'reflection record'):
+            reflect.apply(diagnostic, cli.digest(diagnostic), ['R1'], self.root / 'apply.json')
+        self.assertEqual(len(restarts), 1)
+        self.assertFalse(self.out.exists())
+
+    def test_review_artifacts_cannot_be_saved_in_selected_skills(self):
+        dst = self.repo / '.claude/skills/release'
+        for path in (self.skill.parent / 'review.json', dst / 'review.json'):
+            with self.subTest(path=path):
+                for target, blocked in [(path, None), (self.out, path)]:
+                    with self.assertRaisesRegex(ValueError, 'skill folders'):
+                        reflect.propose(self.evidence, cli.digest(self.evidence), target, model='fixture',
+                                        reviewer=lambda *a: self.fail('review admitted'), blocked_report=blocked)
+                    self.assertFalse(path.exists())
+        self.assertFalse(dst.exists())
+
+    def test_deadline_covers_validation_of_the_revised_draft(self):
+        self.oversized_session()
+        clock = [0.0]
+        revisions = []
+        def reviewer(prompt, model, timeout):
+            data = self.payload(prompt)
+            if data.get('stage') == 'revise':
+                revisions.append(data['draft_sha256'])
+                clock[0] = self.limit - 1
+            elif revisions and data.get('stage') == 'human-review':
+                self.assertEqual(timeout, 1)
+                clock[0] += 2
+            return self.human_review_reply(data)
+        with patch.object(reflect_review.time, 'monotonic', side_effect=lambda: clock[0]):
+            with self.assertRaisesRegex(ValueError, 'time limit expired'):
+                self.run_review(reviewer)
+        self.assertEqual(len(revisions), 1)
         self.assertFalse(self.out.exists())
 
     def test_deadline_is_shared_and_a_late_response_leaves_no_proposal(self):

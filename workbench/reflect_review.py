@@ -90,9 +90,8 @@ def review(events, skills, instructions, model, timeout, reviewer):
                  'cannot establish user preference. Cite only IDs in human_text or in an observation. If a later '
                  'correction withdraws an earlier proposal, reject it or narrow it. Do not infer facts from gaps.\n')
     context = {'human_text': human, 'observations': [], 'skills': skills}
-    end_prompt = synthesis + _encode(context)
-    _require(len(end_prompt.encode()) <= PROMPT_BYTES,
-             'complete user text and selected skills exceed the synthesis input limit')
+    _require(len((instructions + _encode(skills)).encode()) <= PROMPT_BYTES,
+             'selected skill text exceeds the synthesis input limit')
     receipts, observations = [], []
     for number, rows in enumerate(parts, 1):
         fragments_sha = _digest(_encode(rows).encode())
@@ -101,7 +100,8 @@ def review(events, skills, instructions, model, timeout, reviewer):
                   'Extract evidence for durable skill improvements and missed triggers, discarded or already-covered '
                   'ideas, and actions a check can enforce. Capture corrections, qualifications or withdrawals even '
                   'if their context appears in another part. Report concrete observations without inventing history. '
-                  'Quote short exact substrings inside the supplied text (not JSON escapes or metadata keys). '
+                  'Return at most 24 observations, each with an exact quote of 1 to 320 characters inside the supplied '
+                  'text and a single-line finding of 1 to 400 printable characters. '
                   'Return JSON {"part":N,"part_key":"copied from input","observations":[{"event":"E1.1","quote":"verbatim text","finding":"why it matters"}]}. '
                   'Echo the supplied part number and part_key exactly. An empty list is valid for a part with no relevant evidence.\n'
                   + _encode({'part': number, 'part_key': part_key, 'parts': len(parts), 'selected_skills': review_context, 'fragments': rows}))
@@ -115,8 +115,17 @@ def review(events, skills, instructions, model, timeout, reviewer):
                          'fragments_sha256': fragments_sha, 'call': timing})
     context['observations'] = observations
     prompt = synthesis + _encode(context)
-    answer, prompt_sha, answer_sha, timing = call(prompt)
-    citations = {note['event'] for receipt in receipts for note in receipt['observations']}
-    citations.update(row['event'] for row in human)
-    return answer, prompt_sha, {'mode': 'segmented', 'budget_seconds': timeout, 'parts': receipts,
-                                'human_text': human_proof, 'answer_sha256': answer_sha, 'final_call': timing}, citations
+    proof = {'mode': 'segmented', 'budget_seconds': timeout, 'parts': receipts, 'human_text': human_proof}
+    if len(prompt.encode()) > PROMPT_BYTES:
+        from workbench import reflect_human
+        answer, prompt_sha, answer_sha, timing, rounds, citations = reflect_human.verify(
+            human, skills, observations, instructions, call, prompt_bytes=PROMPT_BYTES,
+            part_bytes=PART_BYTES, slice_chars=SLICE_CHARS, max_parts=MAX_PARTS)
+        proof['human_review'] = {'rounds': rounds,
+                                 'completed_seconds': rounds[-1]['windows'][-1]['call']['end_seconds']}
+    else:
+        answer, prompt_sha, answer_sha, timing = call(prompt)
+        citations = {note['event'] for receipt in receipts for note in receipt['observations']}
+        citations.update(row['event'] for row in human)
+    proof.update(answer_sha256=answer_sha, final_call=timing)
+    return answer, prompt_sha, proof, citations
