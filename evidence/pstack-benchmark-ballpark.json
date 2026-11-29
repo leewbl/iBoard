@@ -1,0 +1,389 @@
+{
+  "source": "pstack/skills/benchmark-checklist/SKILL.md @ 41e400932eca14f289e7db717a70455256b6d388",
+  "scope": "Synthetic delayed sort in real local Docker with frozen source and independent expected output. The same helper reports 1 ms for every run. The CLI measures container start to exit, including Node startup, result checking and teardown. This demonstrates one-run evidence and rejection; it makes no performance comparison.",
+  "engine": "29.9.2",
+  "base_image": "sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+  "tested_image": "sha256:ed60c6828e15b369ee47de1bb4363b698887b73f1c189aa46beb5c1ff1d4bf31",
+  "git_commit": "d28e0c3ee8ded8cf92a8b1019b0d5d2b38d29b0d",
+  "tracked_inputs": {
+    "operation.mjs": "import { readFile } from 'node:fs/promises';\nimport { setTimeout } from 'node:timers/promises';\nawait setTimeout(80);\nconst text = await readFile('words.txt', 'utf8');\nprocess.stdout.write(text.trim().split(/\\s+/).sort().join(' ') + '\\n');\n",
+    "words.txt": "tulip rose daisy\n"
+  },
+  "helper": {
+    "measure.mjs": "import { execFile } from 'node:child_process';\nimport { promisify } from 'node:util';\nimport { createHash } from 'node:crypto';\nconst { stdout } = await promisify(execFile)(process.execPath, ['operation.mjs']);\nconst digest = createHash('sha256').update(stdout).digest('hex');\nconsole.log(JSON.stringify({kind:'iboard-benchmark',unit:'ms',elapsed_ms:1,completed:1,errors:0,digest}));\n"
+  },
+  "contract": {
+    "claim": "Estimate the time to run the entire checked sort helper once.",
+    "scope": "end-to-end",
+    "configuration": "One delayed local Node child, three fixed words.",
+    "workload": {
+      "helper": "measure.mjs",
+      "input": "Unsorted three-word file",
+      "completed": 1,
+      "digest": "1c385e5047676a8cd5dde6cead9da99bddb8eac62d6cbc5ca43729b68c023934",
+      "max_ops_per_second": 10000,
+      "plausibility": "The entire operation awaits an 80 ms timer and reads a file."
+    }
+  },
+  "oracle_stdout": "daisy rose tulip\n",
+  "cases": {
+    "correct-output": {
+      "cli_status": 0,
+      "cli_result": {
+        "outcome": "ballpark",
+        "runs": 1,
+        "elapsed_ms": 170.135584,
+        "unit": "ms",
+        "timing_scope": "container-start-to-exit"
+      },
+      "issues": [],
+      "sample_count": 1,
+      "expected_digest": "1c385e5047676a8cd5dde6cead9da99bddb8eac62d6cbc5ca43729b68c023934",
+      "result_sample": {
+        "side": "revision",
+        "report": "workload-1-revision.json",
+        "sha256": "5020fdd77a4a0b3a4fc516f6bfc01f40c5046ba22298903388c90de78bdc9e6d",
+        "round": 1,
+        "lane": "workload",
+        "measurement": {
+          "kind": "iboard-benchmark",
+          "unit": "ms",
+          "completed": 1,
+          "errors": 0,
+          "digest": "1c385e5047676a8cd5dde6cead9da99bddb8eac62d6cbc5ca43729b68c023934",
+          "elapsed_ms": 170.135584,
+          "timing_scope": "container-start-to-exit"
+        }
+      },
+      "container_receipt": {
+        "workspace": "/private/tmp/iboard-benchmark-xdemsu9k",
+        "image": "sha256:ed60c6828e15b369ee47de1bb4363b698887b73f1c189aa46beb5c1ff1d4bf31",
+        "command": [
+          "node",
+          "/workspace/measure.mjs"
+        ],
+        "workdir": ".",
+        "source_root": "/app",
+        "container_workdir": "/app",
+        "timeout_seconds": 89.384990417,
+        "memory_mb": 256,
+        "pids_limit": 256,
+        "workspace_read_only": true,
+        "tmpfs_mb": 1024,
+        "started_at": "2026-11-29T18:38:38.671232+00:00",
+        "exit_code": 0,
+        "create_exit_code": 0,
+        "timed_out": false,
+        "cleanup_confirmed": true,
+        "process_timing": {
+          "source": "docker-container-state",
+          "container_id": "5fa31ba4d5295c3eebd675554e7f7586a7b5c5f964beb87f05ee8b346e46b660",
+          "started_at": "2026-11-29T18:38:38.767179048Z",
+          "finished_at": "2026-11-29T18:38:38.937314632Z",
+          "elapsed_ms": 170.135584
+        },
+        "create_stdout": "5fa31ba4d5295c3eebd675554e7f7586a7b5c5f964beb87f05ee8b346e46b660\n",
+        "create_stdout_truncated": false,
+        "create_stderr": "",
+        "create_stderr_truncated": false,
+        "stdout": "{\"kind\":\"iboard-benchmark\",\"unit\":\"ms\",\"elapsed_ms\":1,\"completed\":1,\"errors\":0,\"digest\":\"1c385e5047676a8cd5dde6cead9da99bddb8eac62d6cbc5ca43729b68c023934\"}\n",
+        "stdout_truncated": false,
+        "stdout_sha256": "120b52e8a72267f79c2ee2d1d4a4a6de2404b4f85f0579520be24b357dae2a56",
+        "stderr": "",
+        "stderr_truncated": false,
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "elapsed_seconds": 0.343,
+        "container_created": true,
+        "schema": 1,
+        "commit": "d28e0c3ee8ded8cf92a8b1019b0d5d2b38d29b0d",
+        "helper_sha256": "b082080d11244f49640e41664ba3e94b872ad6bd2f4d65d8fc010ee19dff670c"
+      },
+      "docker_events": [
+        {
+          "type": "container",
+          "action": "create",
+          "time_ns": 1795977518699897798
+        },
+        {
+          "type": "container",
+          "action": "attach",
+          "time_ns": 1795977518756508840
+        },
+        {
+          "type": "network",
+          "name": "none",
+          "action": "connect",
+          "time_ns": 1795977518805381465
+        },
+        {
+          "type": "container",
+          "action": "start",
+          "time_ns": 1795977518811922631
+        },
+        {
+          "type": "network",
+          "name": "none",
+          "action": "disconnect",
+          "time_ns": 1795977518951911298
+        },
+        {
+          "type": "container",
+          "action": "die",
+          "time_ns": 1795977518955106423
+        },
+        {
+          "type": "container",
+          "action": "destroy",
+          "time_ns": 1795977519010356507
+        }
+      ]
+    },
+    "incorrect-output": {
+      "cli_status": 1,
+      "cli_result": {
+        "outcome": "inconclusive"
+      },
+      "issues": [
+        "work count, errors, unit or output digest did not match the contract"
+      ],
+      "sample_count": 1,
+      "expected_digest": "543df89fec85b1c280e5be7bc6a33e31203503cd6edb3084312de4db5a9b436c",
+      "result_sample": {
+        "side": "revision",
+        "report": "workload-1-revision.json",
+        "sha256": "3eb336f3786197e74c5edc245fc7a384273d3f25dd8309ab8998e19f6cdd7429",
+        "round": 1,
+        "lane": "workload"
+      },
+      "container_receipt": {
+        "workspace": "/private/tmp/iboard-benchmark-wtftcklm",
+        "image": "sha256:ed60c6828e15b369ee47de1bb4363b698887b73f1c189aa46beb5c1ff1d4bf31",
+        "command": [
+          "node",
+          "/workspace/measure.mjs"
+        ],
+        "workdir": ".",
+        "source_root": "/app",
+        "container_workdir": "/app",
+        "timeout_seconds": 89.844708792,
+        "memory_mb": 256,
+        "pids_limit": 256,
+        "workspace_read_only": true,
+        "tmpfs_mb": 1024,
+        "started_at": "2026-11-29T18:38:39.281139+00:00",
+        "exit_code": 0,
+        "create_exit_code": 0,
+        "timed_out": false,
+        "cleanup_confirmed": true,
+        "process_timing": {
+          "source": "docker-container-state",
+          "container_id": "44812c7f14f97cb0f7cc4b98afdf74a8ef79bcee87fe2bddd1bab5e42c416680",
+          "started_at": "2026-11-29T18:38:39.378770215Z",
+          "finished_at": "2026-11-29T18:38:39.581255298Z",
+          "elapsed_ms": 202.485083
+        },
+        "create_stdout": "44812c7f14f97cb0f7cc4b98afdf74a8ef79bcee87fe2bddd1bab5e42c416680\n",
+        "create_stdout_truncated": false,
+        "create_stderr": "",
+        "create_stderr_truncated": false,
+        "stdout": "{\"kind\":\"iboard-benchmark\",\"unit\":\"ms\",\"elapsed_ms\":1,\"completed\":1,\"errors\":0,\"digest\":\"1c385e5047676a8cd5dde6cead9da99bddb8eac62d6cbc5ca43729b68c023934\"}\n",
+        "stdout_truncated": false,
+        "stdout_sha256": "120b52e8a72267f79c2ee2d1d4a4a6de2404b4f85f0579520be24b357dae2a56",
+        "stderr": "",
+        "stderr_truncated": false,
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "elapsed_seconds": 0.405,
+        "container_created": true,
+        "schema": 1,
+        "commit": "d28e0c3ee8ded8cf92a8b1019b0d5d2b38d29b0d",
+        "helper_sha256": "b082080d11244f49640e41664ba3e94b872ad6bd2f4d65d8fc010ee19dff670c"
+      },
+      "docker_events": [
+        {
+          "type": "container",
+          "action": "create",
+          "time_ns": 1795977519328792257
+        },
+        {
+          "type": "container",
+          "action": "attach",
+          "time_ns": 1795977519364570923
+        },
+        {
+          "type": "network",
+          "name": "none",
+          "action": "connect",
+          "time_ns": 1795977519410508048
+        },
+        {
+          "type": "container",
+          "action": "start",
+          "time_ns": 1795977519417308673
+        },
+        {
+          "type": "network",
+          "name": "none",
+          "action": "disconnect",
+          "time_ns": 1795977519600530632
+        },
+        {
+          "type": "container",
+          "action": "die",
+          "time_ns": 1795977519605076257
+        },
+        {
+          "type": "container",
+          "action": "destroy",
+          "time_ns": 1795977519682087257
+        }
+      ]
+    }
+  },
+  "before_timing_fix": {
+    "scope": "Local Node process integration in a disposable Git repository. A subprocess-backed Docker CLI simulator returns actual child start and finish timestamps through Docker-compatible inspection. No Docker daemon, isolation, OpenClaw instance, or image attestation exercised.",
+    "cli_result": {
+      "outcome": "ballpark",
+      "runs": 1,
+      "elapsed_ms": 1,
+      "unit": "ms"
+    },
+    "observed_elapsed_ms_via_independent_monotonic_clock": [
+      133.348791
+    ]
+  },
+  "openclaw": {
+    "scope": "One real source-entry skills list --agent main --json invocation in an isolated synthetic workspace holding 32 fully asserted skill records. The timer includes helper setup and cleanup. No production instance or comparative speed claim.",
+    "repo_commit": "7f5423bb76027f7321702977383ea1e071171ff7",
+    "verified_image_id": "sha256:b4c392c075c236c2df709a1690b93826e74984261add1df0b037ec05996b23e4",
+    "container_receipt": {
+      "workspace": "/private/var/folders/yw/px65mzds2nx6dg0mk3b92bm00000gp/T/iboard-benchmark-n1zcuoqd",
+      "image": "sha256:b4c392c075c236c2df709a1690b93826e74984261add1df0b037ec05996b23e4",
+      "command": [
+        "node",
+        "/workspace/skills-list-benchmark.mjs"
+      ],
+      "workdir": ".",
+      "source_root": "/app",
+      "container_workdir": "/app",
+      "timeout_seconds": 124.97178679200002,
+      "memory_mb": 2560,
+      "pids_limit": 256,
+      "workspace_read_only": true,
+      "tmpfs_mb": 1024,
+      "started_at": "2026-11-29T18:38:52.440953+00:00",
+      "exit_code": 0,
+      "create_exit_code": 0,
+      "timed_out": false,
+      "cleanup_confirmed": true,
+      "process_timing": {
+        "source": "docker-container-state",
+        "container_id": "4128dfd77c9237dfd8b2a90286d0c640bedbb065d0415a69b69e157e9d714158",
+        "started_at": "2026-11-29T18:38:52.506629638Z",
+        "finished_at": "2026-11-29T18:39:00.432108544Z",
+        "elapsed_ms": 7925.478906
+      },
+      "create_stdout": "4128dfd77c9237dfd8b2a90286d0c640bedbb065d0415a69b69e157e9d714158\n",
+      "create_stdout_truncated": false,
+      "create_stderr": "",
+      "create_stderr_truncated": false,
+      "stdout": "{\"kind\":\"iboard-benchmark\",\"unit\":\"ms\",\"elapsed_ms\":7795.8082540000005,\"completed\":1,\"errors\":0,\"digest\":\"c6606b82e628bbbf2f247dd387ade9f30fb0ae3c275cb80fbc98b571d9c532b1\"}\n",
+      "stdout_truncated": false,
+      "stdout_sha256": "62d682dea2ca36f0c37085105741befaeae191080df672af9cad1eab92035808",
+      "stderr": "",
+      "stderr_truncated": false,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "elapsed_seconds": 8.075,
+      "container_created": true,
+      "schema": 1,
+      "commit": "7f5423bb76027f7321702977383ea1e071171ff7",
+      "helper_sha256": "245ffeb6e315014267a9ffe33b43de707c8aa1a639d5443c621085e8f003c7ec"
+    },
+    "result_sample": {
+      "side": "revision",
+      "report": "workload-1-revision.json",
+      "sha256": "6cd540d85742efd1f5c68dd4b3eed37507648adf809cce3ca92d57479ce669f3",
+      "round": 1,
+      "lane": "workload",
+      "measurement": {
+        "kind": "iboard-benchmark",
+        "unit": "ms",
+        "completed": 1,
+        "errors": 0,
+        "digest": "c6606b82e628bbbf2f247dd387ade9f30fb0ae3c275cb80fbc98b571d9c532b1",
+        "elapsed_ms": 7925.478906,
+        "timing_scope": "container-start-to-exit"
+      }
+    },
+    "issues": [],
+    "outcome": "ballpark",
+    "helper": "skills/verify-openclaw/skills-list-benchmark.mjs",
+    "frozen_contract": {
+      "claim": "Estimate elapsed time to execute one complete checked skills-list helper on this OpenClaw revision.",
+      "scope": "end-to-end",
+      "configuration": "Offline source-entry image, isolated home and state per run, synthetic skills, bundled skills off, one CLI process per sample.",
+      "workload": {
+        "helper": "skills-list-benchmark.mjs",
+        "input": "Thirty-two fixed local fixtures, one main-agent list command, all rows verified in sorted order.",
+        "completed": 1,
+        "digest": "c6606b82e628bbbf2f247dd387ade9f30fb0ae3c275cb80fbc98b571d9c532b1",
+        "max_ops_per_second": 1000,
+        "plausibility": "The timed region starts a Node CLI process and awaits it. A full startup and fixture read in under one millisecond indicates broken timing at this scale."
+      },
+      "schema": 1,
+      "commits": {
+        "revision": "7f5423bb76027f7321702977383ea1e071171ff7"
+      },
+      "helpers": {
+        "skills-list-benchmark.mjs": "245ffeb6e315014267a9ffe33b43de707c8aa1a639d5443c621085e8f003c7ec"
+      },
+      "memory_mb": 2560,
+      "cpu_limit": 2
+    },
+    "docker_events": [
+      {
+        "type": "container",
+        "action": "create",
+        "time_ns": 1795977532468054096
+      },
+      {
+        "type": "container",
+        "action": "attach",
+        "time_ns": 1795977532497126971
+      },
+      {
+        "type": "network",
+        "name": "none",
+        "action": "connect",
+        "time_ns": 1795977532536598596
+      },
+      {
+        "type": "container",
+        "action": "start",
+        "time_ns": 1795977532540232305
+      },
+      {
+        "type": "network",
+        "name": "none",
+        "action": "disconnect",
+        "time_ns": 1795977540444156377
+      },
+      {
+        "type": "container",
+        "action": "die",
+        "time_ns": 1795977540450086336
+      },
+      {
+        "type": "container",
+        "action": "destroy",
+        "time_ns": 1795977540512672294
+      }
+    ]
+  },
+  "runner_sources": {
+    "workbench/benchmark.py": "075f3df3d0fea2811cd8b0a7a6ca8e6ce14fdadd",
+    "runner/sandbox.py": "da40784c59c42ac68ba4770d99fe68c3417134f2"
+  },
+  "runner_sources_note": "Git blob IDs, recorded for the checked working tree.",
+  "cli_command": "python3 -m workbench.benchmark --ballpark --repo REPO --revision GIT_COMMIT --image LOCAL_IMAGE --manifest CONTRACT --helpers HELPERS --out NEW_EVIDENCE_DIR",
+  "receipt_note": "Each container_receipt embeds the full raw runner JSON. Original raw-report SHA-256 appears in result_sample.sha256. Network and lifecycle events were read from the Docker daemon by the reviewer."
+}

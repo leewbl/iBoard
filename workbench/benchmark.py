@@ -1,4 +1,4 @@
-"""Compare checked workloads on pinned source in offline Docker."""
+"""Measure one pinned revision or compare checked workloads in offline Docker."""
 
 import argparse
 import hashlib
@@ -12,7 +12,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 import time
 
-from runner.sandbox import run_sandbox
+from runner.sandbox import container_process_elapsed_ms, run_sandbox
 from workbench import cli, project_triage, project_verify, workflow
 from workbench.verify_pr import _bounded_json
 
@@ -32,20 +32,27 @@ def _helper_name(value):
     return value
 
 
-def _load(path):
+def _load(path, *, ballpark=False):
     spec = _bounded_json(path, 64_000)
-    required = {"claim", "scope", "configuration", "production_tuning", "minimum_delta_pct", "rounds", "workload"}
-    if not isinstance(spec, dict) or required - spec.keys() or spec.keys() - required - {"profile", "end_to_end", "decision"}:
+    required = {"claim", "scope", "configuration", "workload"}
+    allowed = set(required)
+    if not ballpark:
+        required.update({"production_tuning", "minimum_delta_pct", "rounds"})
+        allowed = required | {"profile", "end_to_end", "decision"}
+    if not isinstance(spec, dict) or required - spec.keys() or spec.keys() - allowed:
+        if ballpark:
+            raise ValueError("a ballpark contract accepts only claim, scope, configuration and workload")
         raise ValueError("benchmark contract is missing fields or has unknown fields")
     for key in ("claim", "configuration"):
         project_verify._text(spec[key], key)
     if spec["scope"] not in ("end-to-end", "component"):
         raise ValueError("scope must be end-to-end or component")
-    if spec["production_tuning"] is not None:
-        project_verify._text(spec["production_tuning"], "production tuning evidence")
-    if type(spec["rounds"]) is not int or not 5 <= spec["rounds"] <= 30:
-        raise ValueError("run five to thirty alternating rounds")
-    _number(spec["minimum_delta_pct"], 0.01, 100, "minimum material difference")
+    if not ballpark:
+        if spec["production_tuning"] is not None:
+            project_verify._text(spec["production_tuning"], "production tuning evidence")
+        if type(spec["rounds"]) is not int or not 5 <= spec["rounds"] <= 30:
+            raise ValueError("run five to thirty alternating rounds")
+        _number(spec["minimum_delta_pct"], 0.01, 100, "minimum material difference")
     if "decision" in spec:
         rule = spec["decision"]
         if not isinstance(rule, dict) or set(rule) != {"action", "noise_floor_pct", "noise_basis"}:
@@ -93,12 +100,27 @@ def _payload(report, kind):
     return records[0]
 
 
-def _measurement(raw, job, *, kind="iboard-benchmark"):
+def _measurement(raw, job, *, kind="iboard-benchmark", ballpark=False):
     result = _payload(raw, kind)
     if (result.get("unit") != "ms" or type(result.get("completed")) is not int
             or result["completed"] != job["completed"] or type(result.get("errors")) is not int
             or result["errors"] != 0 or result.get("digest") != job["digest"]):
         raise ValueError("work count, errors, unit or output digest did not match the contract")
+    if ballpark:
+        clock = raw.get("process_timing")
+        if (not isinstance(clock, dict) or clock.get("source") != "docker-container-state"
+                or not isinstance(clock.get("container_id"), str)
+                or not re.fullmatch(r"[0-9a-f]{64}", clock["container_id"])):
+            raise ValueError("missing Docker process timing for the one-run ballpark")
+        created_id = raw.get("create_stdout")
+        if (raw.get("create_stdout_truncated") is not False or not isinstance(created_id, str)
+                or created_id.strip() != clock["container_id"]):
+            raise ValueError("Docker process timing does not identify the created container")
+        elapsed = container_process_elapsed_ms(clock.get("started_at"), clock.get("finished_at"))
+        if type(clock.get("elapsed_ms")) not in (float, int) or clock["elapsed_ms"] != elapsed:
+            raise ValueError("Docker process timing disagrees with its start and exit timestamps")
+        result = {key: result[key] for key in ("kind", "unit", "completed", "errors", "digest")}
+        result.update(elapsed_ms=elapsed, timing_scope="container-start-to-exit")
     actual = _number(result.get("elapsed_ms"), 0.00001, 3_600_000, "elapsed time")
     wall = _number(raw.get("elapsed_seconds"), 0, 3615, "sandbox wall time") * 1000
     if actual > wall + 2 or job["completed"] * 1000 / actual > job["max_ops_per_second"]:
@@ -111,6 +133,7 @@ def _compare(timings, spec, *, control):
     base, candidate = timings["baseline"], timings["candidate"]
     baseline, head = median(base), median(candidate)
     gap = 100 * (baseline - head) / baseline
+    spread = 100 * max(max(base) - min(base), max(candidate) - min(candidate)) / baseline
     faster = gap >= threshold and max(candidate) < min(base)
     slower = gap <= -threshold and min(candidate) > max(base)
     result = {
@@ -122,7 +145,6 @@ def _compare(timings, spec, *, control):
 
     if "decision" in spec:
         floor = spec["decision"]["noise_floor_pct"]
-        spread = 100 * max(max(base) - min(base), max(candidate) - min(candidate)) / baseline
         result["spread_pct"] = spread
         if control and max(spread, abs(gap)) > floor:
             result.update(observed="inconclusive", reason="same-commit drift or spread exceeded the declared noise floor")
@@ -130,6 +152,9 @@ def _compare(timings, spec, *, control):
             result.update(observed="inconclusive", reason="within-side spread exceeded the observed median effect")
         elif abs(gap) <= floor:
             result["observed"] = "no-measurable-difference"
+    elif not control and (faster or slower) and spread > abs(gap):
+        result.update(observed="no-measurable-difference", spread_pct=spread,
+                      reason="within-side spread exceeded the observed median effect")
     return result
 
 
@@ -158,19 +183,26 @@ def _profile(raw, job, repo, commit):
     return {"limiter": limiter, "source": location, "observations": observations}
 
 
-def run(*, repo, base, revision, image, manifest, helpers, out, timeout=600, memory_mb=1024,
-        explain_number=False, sandbox=run_sandbox, attester=workflow._verified_image, derive=project_triage._derive):
+def run(*, repo, base=None, revision, image, manifest, helpers, out, timeout=600, memory_mb=1024,
+        explain_number=False, ballpark=False, sandbox=run_sandbox, attester=workflow._verified_image,
+        derive=project_triage._derive):
     repo = Path(repo).expanduser().resolve(strict=True)
-    commits = {"baseline": cli.sha(repo, base, timeout=10), "candidate": cli.sha(repo, revision, timeout=10)}
-    changed = commits["baseline"] != commits["candidate"]
-    if subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", *commits.values()],
-                      capture_output=True, timeout=10).returncode:
-        raise ValueError("candidate must descend from the baseline")
+    if ballpark:
+        if base is not None or explain_number:
+            raise ValueError("a one-run ballpark cannot compare a baseline or explain a decision")
+        commits = {"revision": cli.sha(repo, revision, timeout=10)}
+    else:
+        if base is None:
+            raise ValueError("a comparison requires a baseline")
+        commits = {"baseline": cli.sha(repo, base, timeout=10), "candidate": cli.sha(repo, revision, timeout=10)}
+        if subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", *commits.values()],
+                          capture_output=True, timeout=10).returncode:
+            raise ValueError("candidate must descend from the baseline")
     _number(timeout, 1, 3600, "total time")
     if type(memory_mb) is not int or not 128 <= memory_mb <= 8192:
         raise ValueError("memory must be 128–8192 MiB")
     project_triage._image_reference(image)
-    spec = _load(Path(manifest))
+    spec = _load(Path(manifest), ballpark=ballpark)
     if explain_number and "decision" not in spec:
         raise ValueError("declare the decision and noise floor in the benchmark contract before measuring")
     output = Path(out).expanduser().resolve()
@@ -187,13 +219,14 @@ def run(*, repo, base, revision, image, manifest, helpers, out, timeout=600, mem
     evidence.mkdir(mode=0o700)
     for name, data in frozen.items():
         (evidence / name).write_bytes(data)
+    sides = tuple(commits)
     plan = evidence / "contract.json"
     cli.write(plan, {**spec, "schema": cli.SCHEMA, "commits": commits, "helpers": content,
                      "memory_mb": memory_mb, "cpu_limit": 2})
     result = {"schema": cli.SCHEMA, "outcome": "inconclusive", "measurement_scope": spec["scope"],
               "claim": spec["claim"], "commits": commits, "images": {}, "samples": [], "profiles": {},
               "contract_sha256": cli.digest(plan), "host_logical_cpus": os.cpu_count(),
-              "host_load_before": os.getloadavg(), "order": "baseline,candidate", "issues": []}
+              "host_load_before": os.getloadavg(), "order": ",".join(sides), "issues": []}
     if "decision" in spec:
         result["decision"] = spec["decision"]
     deadline = time.monotonic() + timeout
@@ -209,8 +242,9 @@ def run(*, repo, base, revision, image, manifest, helpers, out, timeout=600, mem
         argv = [project_verify.ENGINES[Path(name).suffix], f"/workspace/{name}"]
         with TemporaryDirectory(prefix="iboard-benchmark-") as path:
             (Path(path) / name).write_bytes(frozen[name])
+            clock_option = {"measure_process": True} if ballpark else {}
             raw = sandbox(path, pinned, argv, remaining(), memory_mb=memory_mb, workspace_read_only=True,
-                          source_root="/app")
+                          source_root="/app", **clock_option)
         raw.update(schema=cli.SCHEMA, commit=commits[side], helper_sha256=content[name])
         path = output / f"{label}-{side}.json"
         cli.write(path, raw)
@@ -219,36 +253,38 @@ def run(*, repo, base, revision, image, manifest, helpers, out, timeout=600, mem
         return raw, {"side": side, "report": path.name, "sha256": cli.digest(path)}
 
     try:
-        known = attester(repo, image, min(180, remaining()), commit=commits["baseline"])
-        result["images"]["baseline"] = known
-        result["images"]["candidate"] = derive(repo, commits["baseline"], commits["candidate"], known, remaining()) \
-            if changed else known
-        sides = ("baseline", "candidate")
-        result["comparisons"] = {}
+        primary = sides[0]
+        known = attester(repo, image, min(180, remaining()), commit=commits[primary])
+        result["images"][primary] = known
+        if not ballpark:
+            changed = commits["baseline"] != commits["candidate"]
+            result["images"]["candidate"] = derive(repo, commits["baseline"], commits["candidate"], known, remaining()) \
+                if changed else known
+            result["comparisons"] = {}
         for lane in ("workload", "end_to_end"):
             if lane not in spec:
                 continue
             job = spec[lane]
             timings = {side: [] for side in sides}
-            for round_no in range(1, spec["rounds"] + 1):
+            for round_no in range(1, spec.get("rounds", 1) + 1):
                 for side in sides:
                     label = f"{lane}-{round_no}"
                     raw, item = launch(label, side, job["helper"])
                     result["samples"].append({**item, "round": round_no, "lane": lane})
-                    measured = _measurement(raw, job)
+                    measured = _measurement(raw, job, ballpark=ballpark)
                     result["samples"][-1]["measurement"] = measured
                     timings[side].append(measured["elapsed_ms"])
-            comparison = _compare(timings, spec, control=not changed)
-            result["comparisons"][lane] = comparison
-            if comparison["observed"] == "inconclusive":
-                raise ValueError(f'{lane}: {comparison["reason"]}')
+            if not ballpark:
+                comparison = _compare(timings, spec, control=not changed)
+                result["comparisons"][lane] = comparison
+                if comparison["observed"] == "inconclusive":
+                    raise ValueError(f'{lane}: {comparison["reason"]}')
         if "profile" in spec:
             for side in sides:
                 raw, item = launch("profile", side, spec["profile"])
                 result["profiles"][side] = item
                 item.update(_profile(raw, spec["workload"], repo, commits[side]))
-        comparison = result["comparisons"]["workload"]
-        observed = comparison["observed"]
+        observed = "ballpark" if ballpark else result["comparisons"]["workload"]["observed"]
         if observed in ("faster", "slower"):
             if not changed:
                 result["issues"].append("same-commit noise control produced a directional difference")
@@ -272,7 +308,10 @@ def run(*, repo, base, revision, image, manifest, helpers, out, timeout=600, mem
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("repo", "base", "revision", "image", "manifest", "helpers", "out"):
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--base", help="baseline for an alternating comparison")
+    mode.add_argument("--ballpark", action="store_true", help="report one checked timing for the named revision")
+    for name in ("repo", "revision", "image", "manifest", "helpers", "out"):
         parser.add_argument("--" + name, required=True)
     parser.add_argument("--timeout", type=int, default=600)
     parser.add_argument("--memory-mb", type=int, default=1024)
@@ -282,8 +321,12 @@ def main(argv=None):
         report = run(**args)
     except project_verify.ERRORS as error:
         parser.error(str(error))
-    print(json.dumps({"outcome": report["outcome"], "report": str(Path(args["out"]).resolve() / "result.json")},
-                     ensure_ascii=False))
+    summary = {"outcome": report["outcome"], "report": str(Path(args["out"]).resolve() / "result.json")}
+    if report["outcome"] == "ballpark":
+        measurement = report["samples"][0]["measurement"]
+        summary.update(runs=len(report["samples"]), elapsed_ms=measurement["elapsed_ms"], unit=measurement["unit"],
+                       timing_scope=measurement["timing_scope"])
+    print(json.dumps(summary, ensure_ascii=False))
     return int(report["outcome"] == "inconclusive")
 
 

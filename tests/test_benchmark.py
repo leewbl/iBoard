@@ -121,6 +121,18 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(len(report['samples']), 10)
         self.assertEqual(report['decision'], self.spec['decision'])
 
+    def test_default_comparison_checks_variation_in_both_directions(self):
+        for direction, baseline, candidate in (
+            ('faster', [100, 100, 100, 101, 145], [90, 90, 90, 90, 91]),
+            ('slower', [90, 90, 90, 90, 91], [100, 100, 100, 101, 145]),
+        ):
+            with self.subTest(direction=direction):
+                self.base_times, self.candidate_times = baseline, candidate
+                report = self.invoke(direction)
+                self.assertEqual(report['outcome'], 'no-measurable-difference')
+                comparison = report['comparisons']['workload']
+                self.assertGreater(comparison['spread_pct'], abs(comparison['delta_pct']))
+
     def test_predeclared_noise_floor_and_observed_spread_are_separate(self):
         self.declare_decision()
         self.spec['decision']['noise_floor_pct'] = 12
@@ -151,6 +163,84 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(result['outcome'], 'inconclusive')
         self.assertEqual(result['comparisons']['workload']['observed'], 'faster')
         self.assertEqual(len(result['issues']), 3)
+
+    def ballpark(self, name, **overrides):
+        return self.invoke(name, **(dict(ballpark=True, revision=self.base, base=None) | overrides))
+
+    def single_contract(self):
+        self.spec = {key: self.spec[key] for key in ('claim', 'scope', 'configuration', 'workload')}
+        self.spec['claim'] = 'Estimate one checked invocation of the fixture.'
+        self.spec['workload']['max_ops_per_second'] = 10000
+        self.base_times = [2]
+
+    def process_clock(self, *args, **options):
+        self.assertTrue(options['measure_process'])
+        report = self.sandbox(*args, **options)
+        container = 'd' * 64
+        report.update(create_stdout=container + '\n', create_stdout_truncated=False, process_timing={
+            'source': 'docker-container-state', 'container_id': container,
+            'started_at': '2026-11-30T01:00:00.000000000Z',
+            'finished_at': '2026-11-30T01:00:00.080000000Z', 'elapsed_ms': 80.0,
+        })
+        return report
+
+    def test_requested_ballpark_uses_one_pinned_process_time_and_retains_helper_output(self):
+        self.single_contract()
+        report = self.ballpark('single', sandbox=self.process_clock)
+        self.assertEqual(report['outcome'], 'ballpark', report['issues'])
+        self.assertEqual(report['commits'], {'revision': self.base})
+        self.assertEqual(self.calls, [(BASE_IMAGE, 'measure.mjs')])
+        self.assertNotIn('comparisons', report)
+        sample, = report['samples']
+        self.assertEqual(sample['measurement']['elapsed_ms'], 80)
+        self.assertEqual(sample['measurement']['timing_scope'], 'container-start-to-exit')
+        receipt = self.root / 'single' / sample['report']
+        self.assertEqual(cli.digest(receipt), sample['sha256'])
+        self.assertEqual(json.loads(json.loads(receipt.read_text())['stdout'])['elapsed_ms'], 2)
+
+    def test_ballpark_preserves_failures_and_cannot_fall_back_to_the_helper_timer(self):
+        self.single_contract()
+        for name, bad_record, runner in (
+            ('missing-clock', {}, self.sandbox),
+            ('wrong-output', {'digest': 'e' * 64}, self.process_clock),
+            ('failed-work', {'errors': 1}, self.process_clock),
+            ('skipped-work', {'completed': 0}, self.process_clock),
+        ):
+            with self.subTest(name=name):
+                self.override = bad_record
+                result = self.ballpark(name, sandbox=runner)
+                self.assertEqual(result['outcome'], 'inconclusive')
+                sample, = result['samples']
+                self.assertNotIn('measurement', sample)
+                self.assertTrue((self.root / name / sample['report']).is_file())
+
+    def test_ballpark_clock_must_belong_to_the_created_container(self):
+        self.single_contract()
+        def swapped(*args, **options):
+            receipt = self.process_clock(*args, **options)
+            receipt['process_timing']['container_id'] = 'f' * 64
+            return receipt
+
+        report = self.ballpark('swapped', sandbox=swapped)
+        self.assertEqual(report['outcome'], 'inconclusive')
+        self.assertNotIn('measurement', report['samples'][0])
+
+    def test_single_measurement_cannot_be_used_to_choose_between_versions(self):
+        self.single_contract()
+        for args in ({'base': self.candidate}, {'explain_number': True}):
+            with self.assertRaises(ValueError):
+                self.ballpark('invalid', **args)
+        for key, value in (('rounds', 1), ('minimum_delta_pct', 5),
+                           ('end_to_end', self.spec['workload']), ('decision', {})):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.spec[key] = value
+                try:
+                    self.ballpark('invalid')
+                finally:
+                    del self.spec[key]
+        with self.assertRaises(ValueError):
+            self.invoke('invalid-comparison')
+        self.assertFalse(self.calls)
 
     def test_work_errors_digest_and_ceiling_are_checked_before_reporting_time(self):
         for index, fields in enumerate(({'errors': 1}, {'digest': 'b' * 64}, {'completed': 0},

@@ -11,7 +11,7 @@
 | [`architect`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/architect/SKILL.md) | 跨函数或模块的复杂设计 | 比较至少两套类型、签名及模块边界，说明状态所有者和选型 | 代码读取；争议设计调用 Arena | 原生入口基于固定提交生成两套备选并独立比较。[双调用方对照实验](../../evidence/pstack-architect-caller-paths.json)互换两个方案的顺序，两次盲审都选中了由 Account 统一决定回退规则的方案。实验使用固定提案，未运行应用。明确批准的双方案可进 Arena，胜出提交进入 Feature 任务并复验运行条件。真实项目的完整 PR 交付仍待验证。 |
 | [`arena`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/arena/SKILL.md) | 同一复杂任务有多个合理方案 | 隔离候选、逐项评分、独立跨供应商评审和综合后验证 | Cursor Task 或 Claude Agent，角色模型、工件目录和工作树 | 已有代码补丁入口。候选从同一基线并发生成，盲评、综合、断网验证和独立终审后导出。对[落选方案的改动归属](../../evidence/pstack-arena-graft-review.json)，终审用同一获选提交作基准，对照落选方案和最终改动，并核对两端引文。Codex 明确返回型号不存在时按已批准的名单递补，每次保留调用回执。其他产物和额外供应商适配待接入。 |
 | [`automate-me`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/automate-me/SKILL.md) | 将个人工作习惯整理为模式技能 | 工作区内重复信号及证据、用户确认后的模式技能 | Cursor 会话、Task、AskQuestion、create-skill；Claude 需适配会话和创作入口 | [原生入口](../../skills/automate-me/SKILL.md)在项目及个人目录定位已有模式，收集当前项目明确选定的 Claude Code 或 Cursor 会话。可按周或会话分组。独立审查逐条回看原始用户文字，保留有依据的偏好和撤回原因，再由用户确认是否写入。一次[三周合成会话实验](../../evidence/pstack-mode-preferences.json)故意让分组提取器漏掉第三周的撤回。独立终审引用撤回原文，保留另一条仍有效的交付规则。[宿主实测](../../evidence/pstack-mode-host.json)显示 Claude Code 2.1.285 在项目和个人目录都只列出了两种测试布局中的顶层模式。Cursor 的宿主加载另待验证。 |
-| [`benchmark-checklist`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/benchmark-checklist/SKILL.md) | 发布性能数据、比较实现或检验优化 | 正确性、实际工作量、瓶颈、参数、交替复测与中位数/范围；证据不足判未确定 | 可观测环境、同构样本、分析器或既有基准工具 | 原生入口核对固定负载、输出、错误和速率界限，交替测量并报告中位数和范围。声明方向性差异时要求调优、独立剖析证据和适用的端到端数据。 |
+| [`benchmark-checklist`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/benchmark-checklist/SKILL.md) | 发布性能数据、比较实现或检验优化 | 正确性、实际工作量、瓶颈、参数、交替复测与中位数/范围；证据不足判未确定 | 可观测环境、同构样本、分析器或既有基准工具 | 用户只问一次完整调用的大致耗时时，单独固定提交、用 Docker 进程起止时间计时并核对结果。[七项检查与证据边界](#benchmark-checklist-的七项检查)。版本比较仍逐侧交替测量，报告中位数和范围；组内波动大于差值时不判快慢。声明方向性差异时要求调优、独立剖析证据和适用的端到端数据。 |
 | [`blast-radius`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/blast-radius/SKILL.md) | 检查改动跨调用方、协议或边界的影响 | 提出关键前提，用真实执行证明，标出复现和未证实风险 | 固定候选、指定下游源码、断网 Docker 与独立评审 | [原生入口](../../skills/blast-radius/SKILL.md)分析固定 diff 和下游源码，可映射多项批准探针。审计两个独立容器和两个模型意见，标出已证明、已复现回归和未证明项。可绑定任务阻断无证据的交付。自动搜索全部依赖和运行中应用仍由项目入口提供。 |
 | [`bro`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/bro/SKILL.md) | 上一条回复有行话或太绕 | 更简明的上一条回复，保留原意 | 会话上下文，无外部运行工具 | [原生入口](../../skills/bro/SKILL.md)简化原回复并检查原有数字。语义保真仍需对照原文。 |
 | [`correct`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/correct/SKILL.md) | 同一仓库多次出现同类错误 | 重复案例、最上层可执行约束及旧错误触发检查的证据 | 提交、回滚和评审记录；架构、类型、Lint、CI 或测试 | [原生入口](../../skills/correct/SKILL.md)固定两次以上的真实错误提交、修复及原因，要求同一探针在断网环境中复查历史、修复和当前版本。iBoard 已在统一门禁阻止同一容器充当两次独立执行。跨 PR 自动归类和宿主 CI 接入仍待验证。 |
@@ -76,3 +76,21 @@
 | [`trace-forensics`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/poteto-mode/playbooks/trace-forensics.md) | 诊断既有跟踪文件 | 固定数据、可查询的派生数据、源码定位及置信边界 | 具体格式解析器、符号映射，可用 SQLite | [离线轨迹分析入口](../../skills/trace-forensics/SKILL.md)将 CPU、堆、Chrome JSON 和支持的 macOS 采样文本存入 SQLite。带 V8 分配栈的堆快照可按对象关联分配栈和函数表。报告保留原始哈希、已验证的源码位置及前后对照，并说明缺失的符号或对照条件。 |
 | [`visual-parity`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/poteto-mode/playbooks/visual-parity.md) | 迁移后外观需逐像素相同 | 改动前固定基准，各状态真实截图和像素差分 | 浏览器或 UI 驱动、图片比较、隔离工作树 | [视觉一致性入口](../../skills/visual-parity/SKILL.md)绑定状态清单、浏览器和冻结截图。多阶段派发先取基线，独立组件可在各自工作树并发实现。[OpenClaw Control UI 配置](../../examples/openclaw-control-ui-parity/README.md)离线重建界面。连接失败页使用浏览器场景，已认证 Sessions 可选择空态、活动、归档和全部。连接态截图须通过真实 Gateway 验收，筛选态还绑定对应的认证请求。真实 OpenClaw 多阶段派发及远端交付待验证。 |
 | [`worktree-cleanup`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/poteto-mode/playbooks/worktree-cleanup.md) | 盘点和清理已经停用的工作树等资源 | 候选、使用状态、批准依据和释放空间；保留中的事项有理由 | Git 工作树、宿主会话状态、可选 Xcode；脚本盘点结果需复核 | [原生入口](../../skills/worktree-cleanup/SKILL.md)核对 Git、任务、开放 PR、实时占用和近期会话证据。可导入本机 Codex 桌面置顶观察并在批准后刷新。开发资源入口按具体路径或 UUID 盘点、批准、清理和观察 Simulator、Xcode、Cursor 资源。真实 `simctl` 环境及包管理器缓存维护仍待验收或接入。 |
+
+### benchmark-checklist 的七项检查
+
+以 [pstack 固定版本的七个问题](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/benchmark-checklist/SKILL.md) 为准。双版本比较用于判断快慢。用户只要单次估算时，上游仍要求核对错误和实际工作量。以下是 [iBoard 的测量入口](../../workbench/benchmark.py) 对每个问题能提供的证据。
+
+| 上游问题 | iBoard 能检查什么 | 解读结果时还要核对什么 |
+|---|---|---|
+| 1. 什么限制了速度？ | 独立运行剖析脚本，检查数值、单位和对应版本中的源码位置。 | 剖析数据能否区分应用、运行时和负载发生器的瓶颈。 |
+| 2. 两边都按生产方式调优了吗？ | 冻结同一配置和资源上限；报告方向性差异需要调优说明。 | 说明中的配置是否确实生效；基线镜像中的依赖是否适用于候选。 |
+| 3. 数值超过物理上限了吗？ | 以完成量和时间计算速率，超过约定上限或沙箱总时间即拒绝。 | 上限的依据，以及组件节省的时间能否解释整个请求的变化。 |
+| 4. 有错误吗？ | 核对退出码、错误数、完成量和预先声明的输出摘要。 | 预期输出必须独立建立；核对脚本要能识别内容错误或部分完成。 |
+| 5. 能复现吗？ | 每侧至少五次交替运行，比较中位数、极差与同提交对照。样本波动超过表面上的中位数优势时，普通比较不再报告快慢。 | 接近阈值且需要决策时，上游还允许使用秩和检验或专用基准的统计结果。 |
+| 6. 用户会感受到吗？ | 组件比较要有端到端配套负载才允许报告方向性结论，两组样本分别保留。 | 工作量和并发必须可比。组件耗时占请求的比例仍需实际测量。 |
+| 7. 计时段里真的完成了工作吗？ | 单次估算只认同一容器从启动到退出的时钟，保留输出、源码版本和脚本摘要；[OpenClaw 示例脚本](../../skills/verify-openclaw/skills-list-benchmark.mjs)等待 CLI 返回并核对全部 32 条记录。 | 业务含义取决于实际脚本。双版本比较中，脚本自己界定组件计时区间，仍需检查其等待点和返回内容。 |
+
+OpenClaw 提交 `7f5423bb` 的一次断网实测中，`skills list --agent main --json` 从临时工作区返回了全部 32 条预期技能记录。完整容器进程耗时 7.925 秒，其中脚本内部记录的 CLI 调用耗时 7.796 秒。另一个有意提前停表的排序脚本自报 1 毫秒，按容器时钟测得 170.136 毫秒。把排序结果的预期摘要换错后，命令以状态码 1 退出，未报告耗时估计。三次运行的容器事件和原始输出均保存在[单次测量实验记录](../../evidence/pstack-benchmark-ballpark.json)中。
+
+双版本比较另有一组确定性回归用例。基线五次为 100、100、100、101、145 毫秒，候选五次为 90、90、90、90、91 毫秒。样本区间虽然不重叠，中位数只差 10 毫秒，而基线极差有 45 毫秒。普通比较将结果记为“无可测差异”；交换两个版本后也得到相同结论。这组[回归用例](../../tests/test_benchmark.py)使用构造数据检查判断规则。

@@ -1,10 +1,14 @@
 ---
 name: benchmark-checklist
-description: Validate benchmark results against pinned workloads, independent profiling and alternating offline measurements.
+description: Estimate a checked invocation once or compare pinned workloads with alternating offline measurements and separate profiling.
 disable-model-invocation: true
 ---
 
-# Validate a performance comparison
+# Check a performance number
+
+Choose the question first. If the user asks roughly how long one checked invocation takes, use the single-run procedure below. A choice between options, a speedup claim or a regression needs the comparison procedure.
+
+## Compare versions
 
 Write the claim before measuring. Read the helper and confirm what its timed region awaits, what it counts as one operation, and how it verifies the output. Record the build, flags, cache state, workload, concurrency, limits and any production tuning shared by both sides. Confirm the rate ceiling is meaningful for the operations being measured. Inspect host load before and after, and record competing workloads that may affect results.
 
@@ -18,7 +22,7 @@ python3 -m workbench.benchmark --repo "$TARGET_REPO" --base "$BASELINE" --revisi
   --helpers "$BENCHMARK_HELPERS" --out "$EVIDENCE_DIR"
 ```
 
-Use at least five alternating runs per side. iBoard records the median and range and only treats a non-overlapping difference above the threshold as directional. Compare the same commit against itself to check noise. When it shows an apparent directional difference, report the comparison as inconclusive.
+Use at least five alternating runs per side. iBoard records the median and range. On different revisions a directional result requires disjoint ranges, a material change and a median difference at least as large as the wider sample range. Compare the same commit against itself to check noise. When it shows an apparent directional difference, report the comparison as inconclusive.
 
 ### Decide whether a measured difference warrants action
 
@@ -39,3 +43,21 @@ The runner freezes these values before launching the workload. It expresses the 
 Record measured limiter evidence from a separate `profile` helper. Its `iboard-benchmark-profile` record includes the same workload counts and digest plus a `limiter`, a `hotspot` with tracked `path` and `contains`, and numeric `observations` with `metric`, `value` and `unit`. These runs are excluded from latency samples. Read their evidence and check whether the measured limit binds the app, runtime or load generator. Document production tuning in the contract. For a component result, add an `end_to_end` workload and explain how the component relates to the path users wait on. A directional observation that lacks this evidence remains inconclusive.
 
 Report the verdict, unit, counts, range, limiter, configuration and evidence location. Scope conclusions to the measured workload. The supplied OpenClaw workload includes source CLI startup and an isolated synthetic workspace.
+
+## Estimate a single invocation
+
+Use `--ballpark` for an explicitly requested rough estimate. Supply the target commit and its locally available, verified image. The contract has four fields: `claim`, `scope`, `configuration` and `workload`. Inspect the helper first: it must execute the named operation, wait for completion and verify the returned content. A helper that prints precomputed expected values cannot establish that the application did the work.
+
+For the bundled OpenClaw skills-list fixture, create the single-run contract outside the target checkout:
+
+```sh
+jq '{claim: "Estimate the time for one complete checked skills-list fixture invocation.",
+     scope, configuration, workload}' \
+  skills/verify-openclaw/skills-list-benchmark.json > "$BENCHMARK_CONTRACT"
+
+python3 -m workbench.benchmark --ballpark --repo "$TARGET_REPO" --revision "$REVISION" \
+  --image "$REVISION_IMAGE" --manifest "$BENCHMARK_CONTRACT" \
+  --helpers skills/verify-openclaw --out "$EVIDENCE_DIR"
+```
+
+Report the duration and unit with **one run**, name the fixture and state the timing boundary. Docker supplies the interval from container start through process exit. It includes interpreter startup, fixture setup, the awaited OpenClaw command, output checks and fixture teardown. Docker image inspection, container creation and removal are outside this interval. Preserve the helper output alongside the Docker clock. An invalid clock, error count, work count or output digest makes the estimate inconclusive. Keep this result scoped to one complete invocation. For an isolated component time, instrument that component and use the comparison procedure when drawing a performance conclusion.

@@ -163,6 +163,43 @@ def _time_ns(stamp):
     return ((elapsed.days * 86400 + elapsed.seconds) * 1_000_000 + elapsed.microseconds) * 1000
 
 
+def container_process_elapsed_ms(started_at, finished_at):
+    """Difference between the daemon's UTC start and exit times at nanosecond precision."""
+    stamps = []
+    for stamp in (started_at, finished_at):
+        match = re.fullmatch(r'(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?(?:Z|\+00:00)',
+                             stamp) if isinstance(stamp, str) else None
+        if match is None:
+            raise SandboxError('invalid Docker process timestamp')
+        try:
+            whole_seconds = _time_ns(match[1] + '+00:00')
+        except ValueError as error:
+            raise SandboxError('invalid Docker process timestamp') from error
+        stamps.append(whole_seconds + int((match[2] or '').ljust(9, '0')))
+    start, finish = stamps
+    if start <= 0 or finish <= start:
+        raise SandboxError('invalid Docker process start-to-exit interval')
+    return (finish - start) / 1_000_000
+
+
+def _process_timing(invoke, docker, create_stdout):
+    output, truncated = _read_limited(create_stdout, MAX_CREATE_OUTPUT)
+    container = output.strip()
+    if truncated or not re.fullmatch(r'[0-9a-f]{64}', container):
+        raise SandboxError('cannot identify the container for process timing')
+    state_text = _diagnostic_output(invoke, [docker, 'container', 'inspect', '--format', '{{json .State}}', container])
+    try:
+        state = json.loads(state_text)
+        if (state['Status'] != 'exited' or type(state['ExitCode']) is not int
+                or state['ExitCode'] != 0 or state['OOMKilled'] is not False):
+            raise ValueError
+        start, finish = state['StartedAt'], state['FinishedAt']
+    except (TypeError, KeyError, ValueError) as error:
+        raise SandboxError('cannot verify Docker process timing for a clean exit') from error
+    return {'source': 'docker-container-state', 'container_id': container, 'started_at': start,
+            'finished_at': finish, 'elapsed_ms': container_process_elapsed_ms(start, finish)}
+
+
 def _container_oom_events(invoke, docker, container, since, until):
     output = _diagnostic_output(
         invoke, [docker, 'events', '--since', since, '--until', until,
@@ -212,7 +249,7 @@ def run_sandbox(workspace, image, command, timeout, workdir=".", *, memory_mb=20
                 find_executable=shutil.which, screenshot_output=None, source_root="/workspace",
                 workspace_read_only=False, regression_source=None, regression_file=None, profile_output=None,
                 statechart_output=None, pids_limit=256, capture_failure_screenshot=False,
-                recording_output=None, browser_maps_output=None, pin_image=False):
+                recording_output=None, browser_maps_output=None, pin_image=False, measure_process=False):
     """Return an execution report. The chosen workspace must contain test data only.
 
     ``source_root`` selects the mounted workspace or the verified image source;
@@ -226,6 +263,7 @@ def run_sandbox(workspace, image, command, timeout, workdir=".", *, memory_mb=20
     source map evidence next to the trace.
     Statechart writes only named TLC reports and charts through a separate
     mount, including a normal invariant-violation exit.
+    With measure_process enabled, a successful command retains the daemon's start and exit times before removal.
     A declared screenshot check can also retain its PNG on an observed exit 1.
     A read-only image journey can collect a bounded JSONL recording with its PNG.
     ``invoke`` and ``find_executable`` permit unit testing without a Docker daemon.
@@ -401,6 +439,8 @@ def run_sandbox(workspace, image, command, timeout, workdir=".", *, memory_mb=20
                 result = invoke([docker, "start", "--attach", name], stdout=stdout, stderr=stderr,
                                 timeout=remaining, check=False)
                 report["exit_code"] = result.returncode
+                if measure_process and result.returncode == 0:
+                    report["process_timing"] = _process_timing(invoke, docker, create_stdout)
                 capture_codes = (0, 1) if capture_failure_screenshot else (0,)
                 if screenshot_output is not None and result.returncode in capture_codes:
                     report['screenshot_sha256'] = _copy_screenshot(artifact_dir, screenshot_output)
