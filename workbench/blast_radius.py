@@ -190,7 +190,7 @@ def _regressions(repo, row, scope, execution, retained):
                 value = raw['execution']
                 outcome = interrogate._outcome(value, probe, config, retained['image'], root / f'probe-{side}', containers)
                 _require(outcome == run['outcome'] == 'mismatch', 'real execution mismatch was not confirmed')
-                compared.append(interrogate._excerpt(value, outcome, probe['marker'], strict=True))
+                compared.append(interrogate._excerpt(value, outcome, probe, strict=True))
             if compared[0] == compared[1]:
                 confirmed.add(ident)
         except ERRORS:
