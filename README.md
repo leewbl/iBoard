@@ -99,6 +99,8 @@ CLI 工作流已接入预算、受限恢复和 GitHub 交付；完整插件交�
 
 ### 工作台插件原型
 
+装载插件后，可以直接输入 `/agent-workbench:principle-prove-it-works` 并附上待核验的结果。24 条工程原则均支持点名调用。用 `claude --bare --restricted --plugin-dir "$PWD" plugin details agent-workbench` 可在仓库根目录查看本机 Claude Code 实际发现的技能。[原则、适用场景与执行阶段](docs/pstack/principles-agents.md#工程原则)
+
 从终端加载本地插件（插件加载不代表任务已执行）：
 
 ```bash

@@ -87,13 +87,17 @@ class PstackHelpTests(unittest.TestCase):
     def test_catalog_only_and_prompt_guidance_have_no_runnable_route(self):
         for name, expected_status in (
             ('automations/benny/templates/configuration.example.yaml', 'catalog-only'),
-            ('principle-prove-it-works', 'guidance-only'),
+            ('agents/poteto-agent.md', 'guidance-only'),
         ):
             with self.subTest(name=name):
                 result = self.lookup('show', name)
                 self.assertEqual(result['status'], expected_status)
                 self.assertEqual(result['native_routes'], [])
-        self.assertIn('final-review/*', self.lookup('show', 'principle-prove-it-works')['guidance_stages'])
+        command = '/agent-workbench:principle-prove-it-works'
+        result = self.lookup('show', command)
+        self.assertEqual(result['plugin_command'], command)
+        self.assertEqual(result['status'], 'native-entry')
+        self.assertIn('final-review/*', result['guidance_stages'])
 
     def test_local_entry_is_withheld_when_implementation_is_missing(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -24,6 +24,13 @@ class PstackGuidanceTests(unittest.TestCase):
                     self.assertIn({'sources': [source], 'sha256': digest(text)}, receipt['sections'])
                     self.assertEqual(receipt['guidance_sha256'], digest(guidance))
                 lookup = pstack_help._show(source, catalog)
+                name = source.split('/')[1]
+                self.assertEqual(lookup['plugin_command'], '/agent-workbench:' + name)
+                path = pstack_help.ROOT / source
+                header, body = path.read_text().split('\n---\n', 1)
+                self.assertIn('name: ' + name, header.splitlines())
+                self.assertIn('disable-model-invocation: true', header.splitlines())
+                self.assertEqual(body.strip(), text)
                 if source == 'skills/principle-attack-the-premise/SKILL.md':
                     self.assertEqual(lookup['status'], 'native-entry')
                     self.assertEqual([route['scenario'] for route in lookup['native_routes']],
@@ -38,7 +45,7 @@ class PstackGuidanceTests(unittest.TestCase):
                     self.assertEqual([(route['scenario'], route['command']) for route in lookup['native_routes']],
                                      [('explain-performance-number', 'python3 -m workbench.benchmark --explain-number')])
                 else:
-                    self.assertEqual(lookup['status'], 'guidance-only')
+                    self.assertEqual(lookup['status'], 'native-entry')
                     self.assertEqual(lookup['native_routes'], [])
                 self.assertTrue(set(phases) <= {stage.split('/')[0] for stage in lookup['guidance_stages']})
 

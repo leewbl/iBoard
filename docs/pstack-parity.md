@@ -14,7 +14,7 @@ python3 -m workbench.pstack_catalog show skills/poteto-mode/playbooks/bug-fix.md
 python3 scripts/update_pstack_catalog.py /path/to/pinned-cursor-plugins --check
 ```
 
-iBoard 原生的[阶段提示词](../workbench/prompt_profiles.py)将 24 条工程原则分配到规划、基线审查、实现、修复和终审。四份代理提示词按职责接入多阶段委派、并行调研、注释审查和 Benny。模型回执的 `workflow_guidance` 记录固定上游提交、实际使用的来源和分段提示词哈希。运行时只使用 iBoard 编写并审查的对应规则。
+24 条工程原则均可在 Claude Code 中显式调用，例如 `/agent-workbench:principle-fix-root-causes`。[自动执行阶段](../workbench/pstack_principles.py)也读取对应技能的正文，按职责分配到规划、基线审查、实现、修复和终审。四份代理提示词按职责接入多阶段委派、并行调研、注释审查和 Benny。模型回执的 `workflow_guidance` 记录固定上游提交、实际使用的来源和分段提示词哈希。运行时只使用 iBoard 编写并审查的对应规则。
 
 [`/agent-workbench:poteto-help`](../skills/poteto-help/SKILL.md) 或 `python3 -m workbench.pstack_help` 可查询场景、技能和工作流程。查询结果给出本地命令、指南、所需证据和适用条件。只纳入阶段提示词的条目标成 `guidance-only`，缺少经核对的本地入口时显示 `catalog-only`。
 
@@ -24,15 +24,15 @@ iBoard 原生的[阶段提示词](../workbench/prompt_profiles.py)将 24 条工�
 
 | 固定来源 | 有命令 | 阶段提示 | 仅收录 | 合计 |
 |---|---:|---:|---:|---:|
-| 技能 | 41 | 21 | 0 | 62 |
+| 技能 | 62 | 0 | 0 | 62 |
 | 工作流程 | 22 | 0 | 0 | 22 |
 | 代理及工作者提示词 | 1 | 3 | 0 | 4 |
 | 自动化模板 | 2 | 0 | 1 | 3 |
 | 参考文件 | 11 | 1 | 1 | 13 |
 | 指南 | 1 | 0 | 13 | 14 |
-| **总计** | **78** | **25** | **15** | **118** |
+| **总计** | **99** | **4** | **15** | **118** |
 
-21 项仅列阶段提示的技能都是工程原则。另有 3 份代理提示词分别用于受委派的阶段、工作者和注释审查，1 份 TypeScript 模式参考进入阶段提示。实际运行证据的粒度是单个行为和使用环境，一个入口可同时包含已实测和只用夹具验证的步骤。例如 [OpenClaw Gateway 故障](../examples/openclaw-186875/README.md) 有真实旧版和候选版的断网对照。Benny 的历史候选复验结合了真实 OpenClaw、GitHub 读取与本机模拟 Slack。PR 栈的远端写入、检查与合并队列仍需真实账号联调。尚无逐项覆盖全部 118 份来源的运行记录，无法计算功能等价率。
+99 个有入口的来源中包括 24 条工程原则。直接调用和阶段注入共用一份正文，合计时每条原则只算一次。另有 3 份代理提示词分别用于受委派的阶段、工作者和注释审查，1 份 TypeScript 模式参考进入阶段提示。实际运行证据的粒度是单个行为和使用环境，一个入口可同时包含已实测和只用夹具验证的步骤。例如 [OpenClaw Gateway 故障](../examples/openclaw-186875/README.md) 有真实旧版和候选版的断网对照。Benny 的历史候选复验结合了真实 OpenClaw、GitHub 读取与本机模拟 Slack。PR 栈的远端写入、检查与合并队列仍需真实账号联调。尚无逐项覆盖全部 118 份来源的运行记录，无法计算功能等价率。
 
 ### 如何独立终审整套对标工作
 

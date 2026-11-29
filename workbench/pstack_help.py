@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from workbench.pstack_catalog import CATALOG
+from workbench.pstack_principles import PRINCIPLES
 from workbench.prompt_profiles import PSTACK_COMMIT, source_stages
 
 
@@ -551,7 +552,7 @@ def _scenario(name, catalog):
 
 
 def _show(query, catalog):
-    query = query.removeprefix('/pstack:')
+    query = query.removeprefix('/pstack:').removeprefix('/agent-workbench:')
     entries = [entry for entry in catalog['entries'] if query in _entry_names(entry)]
     if len(entries) != 1:
         raise ValueError('source entry is unknown or ambiguous. Use an exact source path from '
@@ -560,12 +561,18 @@ def _show(query, catalog):
     source = entry['source']
     routes = [_scenario(name, catalog) for name, scenario in SCENARIOS.items() if source == scenario.source]
     stages = [f'{phase}/{kind}' for phase, kind in source_stages(source)]
-    if routes:
+    explicit = None
+    if source in PRINCIPLES and (ROOT / source).is_file() and (ROOT / '.claude-plugin/plugin.json').is_file():
+        explicit = '/agent-workbench:' + Path(source).parent.name
+    if explicit:
+        status = 'native-entry'
+    elif routes:
         status = 'native-entry' if any(route['command'] for route in routes) else 'missing-local-files'
     else:
         status = 'guidance-only' if stages else 'catalog-only'
     return {'source': source, 'pstack_source': _source_link(catalog, source), 'status': status,
-            'native_routes': routes, 'guidance_stages': stages}
+            'native_routes': routes, 'guidance_stages': stages,
+            **({'plugin_command': explicit} if explicit else {})}
 
 
 def main(argv=None):
