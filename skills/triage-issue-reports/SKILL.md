@@ -21,6 +21,12 @@ The local packet contains the original thread text, the committed source excerpt
 
 The recommendation may identify an already linked issue, a live or historical match, a plausible existing fix to verify, a configured destination, or a new local draft. An ambiguous report can retain one focused question. The configured verdict marker is a proposal. The handoff below applies a reviewed proposal. The separate verification entry still requires a trusted verdict from the live source thread.
 
+## Route a report
+
+Copy the [OpenClaw routing example](routing.example.json) outside the installation, replace the example destinations with your team's names, and pass the file to the triage command above with `--routing-map`. Existing path-only rules still work. With `error_signatures`, the reviewer can cite the reporter's observed behavior or a text attachment when the underlying source path is unknown. The quoted excerpt must contain the area and a separate literal error signature for one route. A cited code path may independently identify that route. If they point to different rules, the proposed reroute is blocked. An area alone never selects a destination.
+
+For example, a report quoting “Slack rejected the preview: blocks must be an array” can suggest the first destination without a cause trace. The same error quoted without a product area leaves ownership unresolved. Triage records a destination suggestion. The adapter does not cross-post or notify owners. The map contains human-readable destination labels, not private channel or account identifiers.
+
 ## Attachments
 
 Add `--attachments` to read the file IDs in the selected thread. Text logs and JSON responses can support a finding through an exact excerpt. The private evidence directory keeps the original bytes and their hashes. Downloads must match the Slack file, workspace and expected byte length. Links to other hosts and redirects remain unread.

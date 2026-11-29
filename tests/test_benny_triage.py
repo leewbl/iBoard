@@ -120,6 +120,47 @@ class BennyTriageTests(unittest.TestCase):
         self.assertEqual(result['proposal']['marker'], '[benny:other]')
         self.assertEqual(result['recommendation']['destination'], 'Local label maintainers')
 
+    def test_report_can_route_only_with_a_cited_area_and_distinct_signature(self):
+        rules = Path(__file__).resolve().parents[1] / 'skills/triage-issue-reports/routing.example.json'
+        self.reply.update(category='reroute', trace=None)
+        for name, observed, status in (
+            ('matched', 'Slack rejected the preview: blocks must be an array', 'ready'),
+            ('keyword', 'Slack rejected the preview', 'blocked'),
+            ('signature', 'Preview: blocks must be an array', 'blocked'),
+            ('substring', 'NoSlack rejected: blocks must be an array', 'blocked'),
+            ('cut-area', 'Slack rejected: blocks must be an array', 'blocked'),
+            ('cut-signature', 'Slack rejected: blocks must be an array', 'blocked'),
+            ('prefix-error', 'Slack rejected: blocks must be an arraybuffer', 'blocked'),
+            ('inside-signature', 'Unexpected Discord response for message search: expected object.', 'blocked'),
+            ('uncited', 'Slack rejected the preview', 'blocked'),
+        ):
+            with self.subTest(case=name):
+                self.fixture.root['text'] = observed + '\n' + EXPECTED
+                if name == 'cut-area':
+                    self.fixture.root['text'] = 'Super' + self.fixture.root['text']
+                if name == 'cut-signature':
+                    self.fixture.root['text'] = observed + 'buffer\n' + EXPECTED
+                if name == 'uncited':
+                    self.fixture.root['text'] += '\nblocks must be an array'
+                self.reply['facts']['observed'] = {'id': 'R1', 'quote': observed}
+                result = self.triage(name, routing_map=rules)
+                self.assertEqual(result['status'], status)
+                if status == 'ready':
+                    self.assertEqual(result['recommendation'], {'action': 'reroute', 'destination': 'Slack message formatting'})
+        self.assertFalse(any(method == 'chat.postMessage' for _, method, _ in self.fixture.calls))
+
+    def test_source_and_report_pointing_to_different_routes_block_the_reroute(self):
+        rules = self.root / 'routes.json'
+        rules.write_text(json.dumps([
+            {'area': 'Labels', 'path': 'labels.py', 'destination': 'Local labels'},
+            {'area': 'Sync', 'path': 'sync.py', 'destination': 'Sync', 'error_signatures': ['sync failed to finish']}
+        ]))
+        observed = 'Sync reports: sync failed to finish'
+        self.fixture.root['text'] = observed + '\n' + EXPECTED
+        self.reply['facts']['observed'] = {'id': 'R1', 'quote': observed}
+        self.reply['category'] = 'reroute'
+        self.assertEqual(self.triage('conflict', routing_map=rules)['status'], 'blocked')
+
     def test_existing_artifact_and_ambiguous_requirements_have_different_outcomes(self):
         self.tracker.search.return_value = search_result(issue(9, 'Keep the requested label after rename.', pull=True))
         self.reply['match'] = {'id': 'T1', 'kind': 'existing-fix', 'report': {'id': 'R1', 'quote': OBSERVED},
