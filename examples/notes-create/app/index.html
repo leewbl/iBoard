@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Notes</title>
+<style>
+body { margin: 3rem auto; max-width: 35rem; font: 1.125rem/1.6 system-ui, sans-serif; color: #1b2630; }
+nav, form { display: grid; gap: .75rem; } nav { grid-template-columns: 1fr auto; align-items: center; }
+button, input, textarea { font: inherit; } label { display: grid; } a { color: #234f82; }
+</style>
+<nav><a href="#all">All notes</a><button id="new-note">New note</button></nav>
+<main><h1>All notes</h1><ul></ul></main>
+<template><form aria-label="Note editor"><label>Title<input name="title"></label>
+<label>Body<textarea name="body"></textarea></label><button disabled>Save note</button>
+<button type="button">Cancel</button></form></template>
+<script type="module">
+const main = document.querySelector('main');
+const notes = async () => (await fetch('/notes')).json();
+function heading(text) { const h = document.createElement('h1'); h.textContent = text; return h; }
+async function list() {
+  const ul = document.createElement('ul');
+  for (const note of await notes()) {
+    const link = document.createElement('a'); link.href = '#note-' + note.id; link.textContent = note.title;
+    link.onclick = async e => { e.preventDefault(); const fresh = (await notes()).find(row => row.id === note.id); editor(fresh); };
+    const li = document.createElement('li'); li.append(link); ul.append(li);
+  }
+  main.replaceChildren(heading('All notes'), ul);
+}
+function editor(note, saved = false) {
+  const form = document.querySelector('template').content.firstElementChild.cloneNode(true);
+  const title = form.elements.title, body = form.elements.body, save = form.querySelector('button');
+  title.value = note?.title ?? ''; body.value = note?.body ?? '';
+  form.oninput = () => { save.disabled = !title.value.trim() || Boolean(note); };
+  form.querySelector('[type=button]').onclick = list;
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const response = await fetch('/notes', { method: 'POST', body: JSON.stringify({title: title.value, body: body.value}) });
+    if (!response.ok) throw Error('Could not save note');
+    editor(await response.json(), true);
+  };
+  main.replaceChildren(heading(note?.title ?? 'New note'), form);
+  if (saved) { const status = document.createElement('p'); status.setAttribute('role', 'status'); status.textContent = 'Note saved'; main.prepend(status); }
+  title.focus();
+}
+document.querySelector('#new-note').onclick = () => editor();
+document.querySelector('nav a').onclick = e => { e.preventDefault(); list(); };
+document.addEventListener('keydown', e => {
+  if (e.key === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.closest('input,textarea,[contenteditable]')) { e.preventDefault(); editor(); }
+});
+await list();
+</script></html>

@@ -1,0 +1,111 @@
+{
+  "scope": "Two committed revisions of the bundled Notes sample, driven by the same external helper with Chromium in offline Docker.",
+  "runs": [
+    {
+      "commit": "d8e2e205af16f767b0fd1b96dbb7c6a306505a1c",
+      "verified_image_id": "sha256:6159d445da1cfb6e21e3d6595b262ccae03969f408902ccbae8cd838986b47c9",
+      "outcome": "verified",
+      "started_at": "2026-11-29T16:05:16.444048+00:00",
+      "finished_at": "2026-11-29T16:05:18.652731+00:00",
+      "runs": [
+        {
+          "check": "doctor",
+          "report": "doctor.json",
+          "sha256": "eb89ee33204abde8069b92391d9456ee627dd4dc857ab6cb1180446fcba6e5be",
+          "passed": true,
+          "cleanup_confirmed": true
+        },
+        {
+          "check": "create-note",
+          "report": "create-note.json",
+          "sha256": "708065a223aaacac1be44f4b18a632a3a84486236e95191e1f2f6b42c69ad819",
+          "passed": true,
+          "cleanup_confirmed": true
+        }
+      ],
+      "original_result_sha256": "6a1431b755a051dbc00abb5e4aeff5ba3f77f8933de5d641ba63c1958a13d372",
+      "helper_sha256": "3aae4d6d11a4a00091c99571363ca4277db932a30d27e793c1887fed517278de",
+      "exit_code": 0,
+      "observations": {
+        "url": "http://127.0.0.1:4173",
+        "servedCommit": "d8e2e205af16f767b0fd1b96dbb7c6a306505a1c",
+        "emptyAtStart": true,
+        "phase": "ui",
+        "screenshot": true,
+        "cliNote": {
+          "id": "8226d9b9-25c0-4a13-a54c-fa774b7cdc65",
+          "title": "CLI note",
+          "body": "Created from terminal"
+        },
+        "reopened": [
+          {
+            "title": "CLI note",
+            "body": "Created from terminal"
+          },
+          {
+            "title": "Release checklist",
+            "body": "Tag and publish"
+          }
+        ],
+        "savedRows": [
+          {
+            "id": "1050786a-d1fd-43c3-979e-8e2cdbe703dd",
+            "title": "Release checklist",
+            "body": "Tag and publish"
+          },
+          {
+            "id": "8226d9b9-25c0-4a13-a54c-fa774b7cdc65",
+            "title": "CLI note",
+            "body": "Created from terminal"
+          }
+        ],
+        "cancelPreservedList": true,
+        "shortcutTypedInField": true,
+        "listAria": "- main:\n  - heading \"All notes\" [level=1]\n  - list:\n    - listitem:\n      - link \"Release checklist\":\n        - /url: \"#note-1050786a-d1fd-43c3-979e-8e2cdbe703dd\"\n    - listitem:\n      - link \"CLI note\":\n        - /url: \"#note-8226d9b9-25c0-4a13-a54c-fa774b7cdc65\"",
+        "removedFixture": true
+      },
+      "screenshot": {
+        "file": "create-note.png",
+        "sha256": "ee156c7e4c154b2f6f365c180ab213a47ec27de8910413cb7bf8f63266525f1a",
+        "pixels": [
+          1280,
+          720
+        ]
+      }
+    },
+    {
+      "commit": "93c24f9e6b2da6e024ad421334faa776434f25c6",
+      "verified_image_id": "sha256:7d78bf634de35cfc5287806a019b5290ccf0eef3199da0413d6ce4f5d8acbf69",
+      "outcome": "blocked",
+      "started_at": "2026-11-29T16:05:32.580963+00:00",
+      "finished_at": "2026-11-29T16:05:34.493083+00:00",
+      "runs": [
+        {
+          "check": "doctor",
+          "report": "doctor.json",
+          "sha256": "e4dee354e39b63fff71b3c0d173d10d96eed6d9790ab0a9b0229efe44c241734",
+          "passed": true,
+          "cleanup_confirmed": true
+        },
+        {
+          "check": "create-note",
+          "report": "create-note.json",
+          "sha256": "5d7912baa0a0e3b687729a987e2941534be7b3526260b5635ab53550c3657e89",
+          "passed": false,
+          "cleanup_confirmed": true
+        },
+        {
+          "check": "doctor",
+          "report": "doctor.after-create-note.json",
+          "sha256": "e66baf7931b05b7bc563f411dce2b92e6a398fe092e21f9ed59b4aa87af1e7ee",
+          "passed": true,
+          "cleanup_confirmed": true
+        }
+      ],
+      "original_result_sha256": "632199284fba1dd2944104371bfd6786434e5c07d415ec2403cb54a2f1e7ebb2",
+      "helper_sha256": "3aae4d6d11a4a00091c99571363ca4277db932a30d27e793c1887fed517278de",
+      "exit_code": 1,
+      "failed_observation": "Cancel left the discarded note in the list (1 visible row, expected 0)."
+    }
+  ]
+}

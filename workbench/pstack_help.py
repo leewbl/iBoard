@@ -164,6 +164,11 @@ SCENARIOS = {
         'skills/interrogate/SKILL.md', 'interrogate_discovery propose',
         'Diff-linked catalog selections, requirement-cited examples and a plan for two independent offline runs',
         'Reviewers may select approved checks and supply data for a declared driver. Execution requires the exact plan digest.'),
+    'prepare-slack-routing-checks': Scenario(
+        'Prepare a catalog for the OpenClaw Slack threading regression', 'skills/interrogate/SKILL.md',
+        'skills/interrogate/SKILL.md#verify-openclaw-slack-routing', 'interrogate_openclaw',
+        'Two fixed behavioral controls and a typed driver bound to two local product images',
+        'Exercise the OpenClaw routing function. Live Slack delivery requires separate evidence.'),
     'figure-it-out': Scenario(
         'Design and execute a custom playbook when no narrower workflow fits', 'skills/figure-it-out/SKILL.md',
         'skills/figure-it-out/SKILL.md', 'figure_it_out freeze',
@@ -446,6 +451,12 @@ SCENARIOS = {
         'Check whether required visual states are pixel-exact', 'skills/poteto-mode/playbooks/visual-parity.md',
         'skills/visual-parity/SKILL.md', 'visual_parity baseline', 'Frozen browser captures and pixel comparisons for declared states',
         'Capture the approved baseline before comparing the candidate.'),
+    'verify-notes-create': Scenario(
+        'Exercise note creation, reopening and cancellation through the browser and CLI',
+        'skills/create-verification-skill/references/feature-map-example/create-note.md',
+        'examples/notes-create/README.md', 'project_verify create --journey create-note',
+        'Reopened saved fields, unchanged rows after cancellation, CLI readback, screenshot and cleanup',
+        'Use the Notes example contract and a local Chromium image.'),
     'decision-log-template': Scenario(
         'Start a portable six-column decision log', 'skills/show-me-your-work/references/decision-log-template.tsv',
         'skills/show-me-your-work/SKILL.md', 'decisions template',
