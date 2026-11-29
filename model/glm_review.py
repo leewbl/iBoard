@@ -7,13 +7,13 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlparse
 
-from model.claude_glm import ROOT
+from model.claude_glm import ROOT, key_file
 
 
 def review(prompt: str, timeout: int = 60, *, expected_model=None, opener=urllib.request.urlopen):
     if not prompt.strip() or len(prompt) > 100_000 or not 1 <= timeout <= 300:
         raise ValueError('invalid review prompt or timeout')
-    key = (ROOT / 'glm.ini').read_text(encoding='utf-8').strip()
+    key = key_file(ROOT).read_text(encoding='utf-8').strip()
     if not key or any(c.isspace() for c in key):
         raise ValueError('invalid GLM key file')
     env = json.loads((Path.home() / '.claude/settings.json').read_text(encoding='utf-8'))['env']

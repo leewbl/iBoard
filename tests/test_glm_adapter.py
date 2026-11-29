@@ -1,4 +1,5 @@
 import json
+import os
 import signal
 from pathlib import Path
 import tempfile
@@ -120,6 +121,27 @@ class AdapterTests(unittest.TestCase):
         self.assertIn(str(self.workspace.resolve()), fs['denyWrite'])
         self.assertEqual(seen['args'][seen['args'].index('--tools') + 1], 'Bash,Read,Glob,Grep')
         self.assertEqual(seen['args'][seen['args'].index('--add-dir') + 1], str(evidence.resolve()))
+
+    def test_explicit_key_file_supports_linked_checkouts_without_exposing_its_directory(self):
+        shared = self.root / 'shared'
+        shared.mkdir()
+        key = shared / 'glm.ini'
+        key.write_text('explicit-test-key')
+        empty_checkout = self.root / 'checkout'
+        empty_checkout.mkdir()
+        with patch.dict(os.environ, {'IBOARD_GLM_KEY_FILE': str(key.resolve())}), \
+             patch.object(claude_glm, 'ROOT', empty_checkout), patch.object(Path, 'home', return_value=self.root), \
+             patch.object(claude_glm.subprocess, 'Popen') as spawn:
+            spawn.return_value.communicate.return_value = ('explicit-test-key', '')
+            spawn.return_value.returncode = 0
+            result = claude_glm.execute(self.workspace, 'hello', 30)
+            self.assertEqual(result['stdout'], '[REDACTED]')
+            self.assertNotIn('IBOARD_GLM_KEY_FILE', spawn.call_args.kwargs['env'])
+            with self.assertRaises(ValueError):
+                claude_glm.execute(shared, 'check', 30, read_only=True)
+            with self.assertRaises(ValueError):
+                claude_glm.execute(self.workspace, 'check', 30, read_only=True, evidence_paths=[shared])
+            spawn.assert_called_once()
 
     def test_evidence_cannot_expose_credentials_or_home_or_follow_links(self):
         evidence = self.root / 'evidence'

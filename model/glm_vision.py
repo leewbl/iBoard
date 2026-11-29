@@ -8,7 +8,7 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlparse
 
-from model.claude_glm import ROOT
+from model.claude_glm import ROOT, key_file
 
 MAX_IMAGE_BYTES = 5_000_000
 
@@ -35,7 +35,7 @@ def inspect(images, prompt, timeout, *, opener=urllib.request.urlopen):
         raise ValueError('invalid images, prompt or time limit')
     content = [{'type': 'image', 'source': {'type': 'base64', 'media_type': image_type(data)[0],
                                              'data': base64.b64encode(data).decode('ascii')}} for data in images]
-    key = (ROOT / 'glm.ini').read_text(encoding='utf-8').strip()
+    key = key_file(ROOT).read_text(encoding='utf-8').strip()
     if not key or any(char.isspace() for char in key):
         raise ValueError('invalid GLM key file')
     settings = json.loads((Path.home() / '.claude/settings.json').read_text(encoding='utf-8'))

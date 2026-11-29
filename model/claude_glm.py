@@ -15,6 +15,16 @@ from urllib.parse import urlparse
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def key_file(checkout):
+    value = os.environ.get('IBOARD_GLM_KEY_FILE')
+    if value is None:
+        return (checkout / 'glm.ini').resolve()
+    path = Path(value).expanduser()
+    if not path.is_absolute() or not path.is_file():
+        raise ValueError('IBOARD_GLM_KEY_FILE must name an existing absolute key file')
+    return path.resolve(strict=True)
+
+
 def reported_model_id(name):
     """Strip Claude Code's known context-window suffix from the reported name."""
     if isinstance(name, str) and name.endswith(('[1M]', '[1m]')):
@@ -90,13 +100,16 @@ def execute(workspace: Path, prompt: str, timeout: int, *, read_only: bool = Fal
     evidence_dirs = []
     home = Path.home().resolve()
     credential_root = ROOT.resolve()
+    credential = key_file(ROOT)
+    if credential.is_relative_to(workspace) or credential.is_relative_to((home / '.nvm/versions/node').resolve()):
+        raise ValueError('the model workspace and runtime directories cannot contain the provider key')
     sensitive = [home / name for name in ('.claude', '.codex', '.ssh', '.config', '.aws')]
     for raw in evidence_paths:
         candidate = Path(raw).expanduser()
         if candidate.is_symlink() or not candidate.is_dir():
             raise ValueError("evidence directory is missing or unsafe")
         resolved = candidate.resolve(strict=True)
-        if (home.is_relative_to(resolved) or credential_root.is_relative_to(resolved) or
+        if (home.is_relative_to(resolved) or credential_root.is_relative_to(resolved) or credential.is_relative_to(resolved) or
                 any(resolved.is_relative_to(item) or item.is_relative_to(resolved) for item in sensitive)):
             raise ValueError("evidence access cannot include home or credential roots")
         # Preserve ordinary platform root aliases, but never follow links inside
@@ -108,7 +121,7 @@ def execute(workspace: Path, prompt: str, timeout: int, *, read_only: bool = Fal
                     raise ValueError("evidence directory has a symbolic-link ancestor")
         if str(resolved) not in evidence_dirs:
             evidence_dirs.append(str(resolved))
-    key = (ROOT / "glm.ini").read_text(encoding="utf-8").strip()
+    key = credential.read_text(encoding="utf-8").strip()
     if not key or any(ch.isspace() for ch in key):
         raise ValueError("glm.ini must contain a single API key")
     config = json.loads((Path.home() / ".claude/settings.json").read_text(encoding="utf-8"))
@@ -125,7 +138,7 @@ def execute(workspace: Path, prompt: str, timeout: int, *, read_only: bool = Fal
     settings = {
         "sandbox": {
             "enabled": True, "failIfUnavailable": True, "allowUnsandboxedCommands": False,
-            "filesystem": {"denyRead": ["~/"], "allowRead": [str(workspace), str(Path.home() / ".nvm/versions/node"), *evidence_dirs]},
+            "filesystem": {"denyRead": ["~/", str(credential)], "allowRead": [str(workspace), str(Path.home() / ".nvm/versions/node"), *evidence_dirs]},
             "credentials": {"envVars": [{"name": n, "mode": "deny"} for n in (
                 "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN", "OPENAI_API_KEY")]},
             "network": {"allowedDomains": [], "allowLocalBinding": False, "allowAllUnixSockets": False},
