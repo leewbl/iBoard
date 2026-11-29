@@ -29,14 +29,19 @@ class GitHubWriteNotStarted(DeliveryError):
     """The local process could not launch and sent no request."""
 
 
-def candidate_diff(repo, base, head):
+SINGLE_REVIEW_DIFF_BYTES = 30_000
+PARTITIONED_REVIEW_DIFF_BYTES = 384_000
+
+
+def candidate_diff(repo, base, head, *, partitioned=False):
     try:
         result = subprocess.run(['git', '-C', str(repo), '-c', 'core.quotePath=true', 'diff',
                                  '--no-ext-diff', '--no-textconv', '--no-color', base, head, '--'],
                                 capture_output=True, timeout=30, check=False)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise DeliveryError('cannot obtain candidate diff') from error
-    if result.returncode or len(result.stdout) > 30000:
+    limit = PARTITIONED_REVIEW_DIFF_BYTES if partitioned else SINGLE_REVIEW_DIFF_BYTES
+    if result.returncode or len(result.stdout) > limit:
         raise DeliveryError('candidate diff unavailable or too large for independent review')
     return result.stdout
 
@@ -509,6 +514,31 @@ def validate_phase_citations(assessments, reports, required):
             raise DeliveryError(f'phase criterion {name} lacks its approved independent run citation')
 
 
+def partitioned_review_event(data, head):
+    return next((event for event in reversed(data.get('events', []))
+                 if event.get('type') == 'partitioned-review' and event.get('head') == head
+                 and event.get('criteria_sha256') == cli.criteria_digest(data)), None)
+
+
+def validate_packet_review(event, data, target, item, report):
+    fields = ('review_packets', 'packet_evidence', 'packet_synthesis')
+    if event is None:
+        if any(field in report for field in fields):
+            raise DeliveryError('partitioned review is missing its registered acceptance event')
+        return
+    if (event.get('review') != item['path'] or not all(field in report for field in fields)
+            or event.get('review_packets') != report['review_packets']
+            or cli.digest(item['path']) != item['sha256']):
+        raise DeliveryError('partitioned review no longer matches its registered acceptance')
+    from workbench import review_packets
+    directory = Path(item['path']).parent
+    packet = report['review_packets']
+    review_packets.verify_coverage(packet, directory, data['base_commit'], target, data['criteria'], report['reports'],
+                                   report['assessments'], report['packet_evidence'])
+    review_packets.verify_synthesis(report['packet_synthesis'], packet, directory,
+                                    report['assessments'], report['packet_evidence'])
+
+
 def _independent_verification(data, target, *, destination=None):
     """Require a structured PASS and independent container reruns, not a name alone."""
     from workbench import bug_cause, feature_context, phase_contract, swarm, tdd, visual_parity
@@ -537,6 +567,7 @@ def _independent_verification(data, target, *, destination=None):
     except (OSError, ValueError, cli.WorkbenchError) as error:
         raise DeliveryError(str(error)) from error
     require_feature_arena_delivery(data, feature, target, destination)
+    partition = partitioned_review_event(data, target)
     desired_ids = {criterion['id'] for criterion in data['criteria']}
     for item in data['evidence']:
         if (item.get('superseded') or item['kind'] != 'independent-review' or item['commit'] != target
@@ -569,7 +600,8 @@ def _independent_verification(data, target, *, destination=None):
                 if record.get('base') != data['base_commit'] or record.get('head') != target:
                     continue
                 try:
-                    digest = hashlib.sha256(candidate_diff(data['repo'], data['base_commit'], target)).hexdigest()
+                    patch = candidate_diff(data['repo'], data['base_commit'], target, partitioned=partition is not None)
+                    digest = hashlib.sha256(patch).hexdigest()
                 except DeliveryError:
                     continue
                 if digest == record.get('sha256'):
@@ -614,6 +646,9 @@ def _independent_verification(data, target, *, destination=None):
                                for evidence in data['evidence'])):
                 continue
         try:
+            if partition is not None and available.get('DIFF') != 'git-diff':
+                continue
+            validate_packet_review(partition, data, target, item, report)
             validate_impact_review(data, target, report.get('impact'), reports, actor)
             if (data.get('root_cause') is not None or data.get('coverage_swarm') is not None) and cli.digest(item['path']) != item['sha256']:
                 continue
@@ -681,8 +716,11 @@ def recheck_refactor_write(task_path, expected, head, destination, review):
     """Keep the same approved contract and independent review before remote mutations."""
     require_refactor_intake(task_path, expected)
     runtime_modes = ('root_cause', 'coverage_swarm', 'require_regression')
-    if any(expected.get(key) for key in runtime_modes):
-        latest = cli.read(Path(task_path))
+    latest = cli.read(Path(task_path))
+    partition = partitioned_review_event(expected, head)
+    if partitioned_review_event(latest, head) != partition:
+        raise DeliveryError('partitioned review changed before GitHub write')
+    if partition is not None or any(expected.get(key) for key in runtime_modes):
         require_refactor_intake(task_path, latest)
         if (any(latest.get(key) != expected.get(key) for key in runtime_modes)
                 or (expected.get('require_regression') and any(latest.get(key) != expected.get(key)

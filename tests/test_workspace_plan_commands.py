@@ -85,6 +85,15 @@ class WorkspacePlanCommandsTests(TestCase):
         model, check = self.marker_trial(**options)
         autopilot.run(self.f.task, self.f.issue, self.f.pinned_image, model=model, check=check)
 
+    def test_literal_markers_with_shared_prefix_need_correction_before_freeze(self):
+        model, check = self.marker_trial()
+        spec = self.f.plan['tdd']
+        spec.update(red='PARTIAL_MINUTE', green='PARTIAL_MINUTE_OK',
+                    source="assert.equal(wholeMinutes(59), 0, 'PARTIAL_MINUTE'); console.log('PARTIAL_MINUTE_OK');")
+        with self.assertRaisesRegex(autopilot.AutopilotError, 'observed frozen plan'):
+            autopilot.run(self.f.task, self.f.issue, self.f.pinned_image, model=model, check=check)
+        self.assertEqual(self.f.calls, ['plan', 'correct-markers', 'reproduction'])
+
     def test_dynamic_marker_is_corrected_once_without_regenerating_the_plan(self):
         with self.assertRaisesRegex(autopilot.AutopilotError, 'observed frozen plan'):
             self.run_marker_trial()

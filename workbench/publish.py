@@ -773,7 +773,8 @@ def publish(task_path, repo, github=None, *, replay_authority=None):
     _require_gateway(data, head, repo)
     review = delivery._independent_verification(data, head, destination=repo)
     refactor_review = review if (data.get('kind') == 'refactor' or data.get('root_cause')
-                                 or data.get('coverage_swarm') or data.get('require_regression')) else None
+                                 or data.get('coverage_swarm') or data.get('require_regression')
+                                 or delivery.partitioned_review_event(data, head)) else None
     github = github or Publisher()
     if isinstance(github, delivery.GitHub):
         github.set_task_deadline(data)
@@ -873,7 +874,8 @@ def republish(task_path, repo, number, previous_head, github=None, *, replay_aut
     _require_gateway(data, head, repo)
     review = delivery._independent_verification(data, head, destination=repo)
     refactor_review = review if (data.get('kind') == 'refactor' or data.get('root_cause')
-                                 or data.get('coverage_swarm') or data.get('require_regression')) else None
+                                 or data.get('coverage_swarm') or data.get('require_regression')
+                                 or delivery.partitioned_review_event(data, head)) else None
     github = github or Publisher()
     if isinstance(github, delivery.GitHub):
         github.set_task_deadline(data)

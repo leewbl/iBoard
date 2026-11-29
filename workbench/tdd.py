@@ -15,7 +15,8 @@ CRITERION_INSTRUCTION = (
     'Inside tdd include "criterion": the exact ID of the acceptance criterion for the original fault. '
     'Use short constant markers that appear literally in the source, including the assertion message. '
     'For example, assert.equal(actual, expected, "PARTIAL_MINUTE"); copy PARTIAL_MINUTE as the red marker. '
-    'Let the assertion report observed values separately. '
+    'Use an unrelated literal such as "WHOLE_MINUTES_CORRECT" for success. Neither marker may '
+    'contain the other. Let the assertion report observed values separately. '
     'Choose the criterion whose expected user-visible behavior the test assertion directly checks. '
     'Use this ID for both adapters. If the criteria do not describe the fault, return blocked.'
 )
@@ -140,10 +141,11 @@ def contract(spec):
         raise RegressionError('invalid standalone focused regression path')
     if not isinstance(source, str) or not source.strip() or '\0' in source or len(source.encode()) > 16_384:
         raise RegressionError('focused regression must be bounded JavaScript or TypeScript source')
-    if (any(not isinstance(s, str) or not s or s != s.strip() or len(s) > 160 or not s.isprintable()
-            for s in (red, green))
-            or red in green or green in red):
+    if any(not isinstance(s, str) or not s or s != s.strip() or len(s) > 160 or not s.isprintable()
+           for s in (red, green)):
         raise RegressionError('focused regression needs distinct bounded red and green markers')
+    if red in green or green in red:
+        raise MarkerMismatchError('focused regression red and green markers must not contain each other')
     if red not in source or green not in source:
         raise MarkerMismatchError('focused regression source must contain both markers')
     return spec

@@ -29,6 +29,10 @@ class PstackGuidanceTests(unittest.TestCase):
                     self.assertEqual([route['scenario'] for route in lookup['native_routes']],
                                      ['diagnose-repeated-failure'])
                     self.assertIn('premise-diagnosis/*', lookup['guidance_stages'])
+                elif source == 'skills/principle-guard-the-context-window/SKILL.md':
+                    self.assertEqual(lookup['status'], 'native-entry')
+                    self.assertEqual([(route['scenario'], route['command']) for route in lookup['native_routes']],
+                                     [('review-large-change', 'python3 -m workbench.start')])
                 elif source == 'skills/principle-explain-the-number/SKILL.md':
                     self.assertEqual(lookup['status'], 'native-entry')
                     self.assertEqual([(route['scenario'], route['command']) for route in lookup['native_routes']],

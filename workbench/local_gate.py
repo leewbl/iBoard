@@ -229,12 +229,13 @@ def validate(data, head):
         report_map = review.get('reports')
         diff = report_map.get('DIFF') if isinstance(report_map, dict) else None
         independent = run['reports'][1]
+        partitioned = delivery.partitioned_review_event(data, head) is not None
         linked = [r for r in report_map.values() if isinstance(r, dict) and
                   r.get('path') == independent['path'] and r.get('sha256') == independent['sha256']] if isinstance(report_map, dict) else []
         if (review.get('verdict') != 'PASS' or review.get('baseline_commit') != policy['base'] or
                 review.get('candidate_commit') != head or review.get('criterion_digest') != policy['criteria_digest'] or
                 not isinstance(diff, dict) or diff.get('kind') != 'git-diff' or diff.get('base') != policy['base'] or
-                diff.get('head') != head or diff.get('sha256') != hashlib.sha256(delivery.candidate_diff(data['repo'], policy['base'], head)).hexdigest() or
+                diff.get('head') != head or diff.get('sha256') != hashlib.sha256(delivery.candidate_diff(data['repo'], policy['base'], head, partitioned=partitioned)).hexdigest() or
                 not linked or cli.digest(independent['path']) != independent['sha256']):
             raise LocalGateError('independent guard review is not bound to the candidate diff and sandbox report')
         guard_assessments(review, changes, report_map, independent['path'])

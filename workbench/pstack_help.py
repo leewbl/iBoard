@@ -386,6 +386,12 @@ SCENARIOS = {
         'skills/poteto-mode/playbooks/perf-issue.md', 'skills/perf-issue/SKILL.md', 'perf_issue freeze',
         'Same-commit control, baseline and candidate profiles, material delta and publication evidence',
         'Bind the measurement before editing. Use an offline source-attested image and the same frozen workload.'),
+    'review-large-change': Scenario(
+        'Review a large functional change against the original acceptance criteria',
+        'skills/principle-guard-the-context-window/SKILL.md',
+        'skills/optimize/SKILL.md#large-final-reviews', 'start',
+        'Hash-bound original sections, quoted observations for each acceptance criterion and a final read-only decision',
+        'Automatic during final review. The same task budgets and publication gates apply.'),
     'explain-performance-number': Scenario(
         'Decide whether a measured performance change justifies an action', 'skills/principle-explain-the-number/SKILL.md',
         'skills/benchmark-checklist/SKILL.md', 'benchmark --explain-number',
