@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import stat
+import subprocess
 from urllib.parse import quote, unquote
 import uuid
 
@@ -52,7 +53,10 @@ def read(task):
         if len(cells) != len(FIELDS) or any(not cell.strip() or '\r' in cell or '\0' in cell for cell in cells):
             raise DecisionError(f'invalid decision log row {index}')
         row = dict(zip(FIELDS, cells))
-        if (datetime.fromisoformat(row['ts']).tzinfo is None or
+        stamp = row['ts']
+        if stamp.endswith('Z'):
+            stamp = stamp[:-1] + '+00:00'
+        if (datetime.fromisoformat(stamp).tzinfo is None or
                 (row['phase'] == 'start' and not _marked_run(row))):
             raise DecisionError(f'invalid timestamp or run marker on row {index}')
         rows.append(row)
@@ -137,7 +141,41 @@ def artifact(task, path):
     return f'artifact:{quote(relative)}#sha256={cli.digest(resolved)}'
 
 
+def _source_line(repo, reference):
+    revision, _, location = reference.removeprefix('source:').partition(':')
+    path, _, number = location.rpartition(':')
+    if (not COMMIT.fullmatch(revision) or not re.fullmatch(r'[1-9][0-9]{0,6}', number)
+            or len(path) > 500 or any(ord(c) < 32 for c in path)
+            or any(part in ('', '.', '..') for part in path.split('/'))):
+        raise DecisionError('source evidence needs COMMIT:relative/path:line')
+    args = ('--no-replace-objects', '--literal-pathspecs')
+    if cli.git(repo, *args, 'cat-file', '-t', revision, timeout=10) != 'commit':
+        raise DecisionError('source evidence requires an exact commit')
+    entry = cli.git(repo, *args, 'ls-tree', '-lz', revision, '--', path, timeout=10)
+    fields, _, name = entry.partition('\t')
+    meta = fields.split()
+    if (name != path + '\0' or len(meta) != 4 or meta[0] not in ('100644', '100755')
+            or meta[1] != 'blob' or not COMMIT.fullmatch(meta[2]) or int(meta[3]) > 1_000_000):
+        raise DecisionError('source evidence must be a regular tracked file of at most 1 MB')
+    try:
+        raw = subprocess.check_output(['git', '-C', str(repo), '--no-replace-objects', 'cat-file', 'blob', meta[2]],
+                                      timeout=10)
+    except subprocess.SubprocessError as error:
+        raise DecisionError('source line could not be read from the selected commit') from error
+    lines = raw.decode('utf-8').removesuffix('\n').split('\n')
+    index = int(number) - 1
+    if not raw or b'\0' in raw or index >= len(lines) or len(lines[index]) > 2000:
+        raise DecisionError('source evidence requires an existing text line of at most 2000 characters')
+    return lines[index].removesuffix('\r')
+
+
 def _proof(task, workspace, reference, commits):
+    if reference.startswith('source:'):
+        try:
+            _source_line(workspace, reference)
+            return 'source-line-resolves'
+        except (DecisionError, cli.WorkbenchError, OSError, ValueError):
+            return 'source-line-unavailable'
     if reference.startswith('artifact:'):
         path, marker, digest = reference.removeprefix('artifact:').rpartition('#sha256=')
         relative = Path(unquote(path))
@@ -166,9 +204,9 @@ def record(task, run, phase, decision, why, evidence, result):
     cells = tuple(_cell(value) for value in (phase, decision, why, evidence, result))
     if cells[0] == 'start':
         raise DecisionError('start is reserved for run markers')
-    if not (evidence.startswith(('artifact:', 'commit:')) or PR.fullmatch(evidence)
+    if not (evidence.startswith(('artifact:', 'commit:', 'source:')) or PR.fullmatch(evidence)
             or evidence == 'record:task.json'):
-        raise DecisionError('use a task artifact, commit, or exact GitHub PR as evidence')
+        raise DecisionError('use a task artifact, commit, source line or exact GitHub PR as evidence')
     with task_lock(task):
         _ensure_run(task, read(task), run)
         _append(task, cells)
@@ -190,7 +228,7 @@ def audit(task, *, run=None):
             status = (_proof(task, data['repo'], row['evidence'], commits) if row['phase'] != 'start'
                       else 'run-identified')
             results.append({'row':number, 'run':current_run, **row, 'evidence_status':status})
-    bad = {'invalid-reference', 'artifact-changed', 'artifact-unavailable', 'commit-unavailable'}
+    bad = {'invalid-reference', 'artifact-changed', 'artifact-unavailable', 'commit-unavailable', 'source-line-unavailable'}
     if run is not None and not results:
         raise DecisionError('decision run does not exist in the selected task')
     unresolved = [result['row'] for result in results if result['evidence_status'] in bad]
@@ -200,6 +238,7 @@ def audit(task, *, run=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
+    commands.add_parser('template', help='Print the six-column decision log header')
     inspect = commands.add_parser('audit', help='Resolve the evidence pointers in the selected task log')
     inspect.add_argument('--task', required=True)
     inspect.add_argument('--run')
@@ -209,8 +248,12 @@ def main(argv=None):
     source = append.add_mutually_exclusive_group(required=True)
     source.add_argument('--artifact', help='Path to a retained artifact within the task directory')
     source.add_argument('--commit', help='Full commit SHA in the task workspace')
+    source.add_argument('--source-line', metavar='COMMIT:PATH:LINE', help='One exact line of committed text')
     source.add_argument('--pr', help='Canonical GitHub pull request URL')
     args = parser.parse_args(argv)
+    if args.command == 'template':
+        print(HEADER, end='')
+        return 0
     try:
         task = Path(args.task).expanduser().resolve(strict=True)
         if args.command == 'audit':
@@ -220,11 +263,13 @@ def main(argv=None):
         data = cli.read(task)
         if args.artifact is not None:
             evidence = artifact(task, args.artifact)
+        elif args.source_line is not None:
+            evidence = 'source:' + args.source_line
         elif args.commit is not None:
             evidence = 'commit:' + args.commit
         else:
             evidence = args.pr
-        if _proof(task, data['repo'], evidence, {}) not in {'hash-matches', 'commit-resolves', 'remote-not-checked'}:
+        if _proof(task, data['repo'], evidence, {}) not in {'hash-matches', 'commit-resolves', 'remote-not-checked', 'source-line-resolves'}:
             parser.error('the selected decision evidence is unavailable or invalid')
         record(task, args.run, args.phase, args.decision, args.why, evidence, args.result)
         return 0

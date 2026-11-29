@@ -437,6 +437,10 @@ SCENARIOS = {
         'Check whether required visual states are pixel-exact', 'skills/poteto-mode/playbooks/visual-parity.md',
         'skills/visual-parity/SKILL.md', 'visual_parity baseline', 'Frozen browser captures and pixel comparisons for declared states',
         'Capture the approved baseline before comparing the candidate.'),
+    'decision-log-template': Scenario(
+        'Start a portable six-column decision log', 'skills/show-me-your-work/references/decision-log-template.tsv',
+        'skills/show-me-your-work/SKILL.md', 'decisions template',
+        'Tab-separated UTF-8 header matching the pinned upstream template, usable by decisions record and audit'),
     'audit-decisions': Scenario(
         'Review a task’s decision trail', 'skills/show-me-your-work/SKILL.md',
         'skills/show-me-your-work/SKILL.md', 'decisions audit', 'Decision records with file digests or Git commit references'),

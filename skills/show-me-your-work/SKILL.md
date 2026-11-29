@@ -28,6 +28,8 @@ python3 -m workbench.decisions record --task /path/to/task.json --run RUN_ID \
   --result 'Verified the baseline behavior'
 ```
 
+`python3 -m workbench.decisions template` prints the upstream TSV header. An ordinary `record` creates the same header when needed. To cite a particular line of source, use `--source-line 'FULL_COMMIT:path/to/file:42'`. The audit reads the line from Git at that commit. The cross-model reviewer receives the original text, even after the checkout changes. Use an execution report to support claims about runtime behavior.
+
 Use `--commit` with the full SHA, or `--pr` with an exact GitHub pull request
 URL when appropriate. A different run receives a start marker that names the
 time range of inherited rows. Append a correction when a row is wrong.
