@@ -159,6 +159,12 @@ SCENARIOS = {
         'skills/interrogate/SKILL.md', 'interrogate_snapshot',
         'Hash-bound candidate and retained functional review receipts',
         'Capture selected worktree files or the visible diff. The original branch and staging remain intact.'),
+    'prompt-recipes': Scenario(
+        'Find a reusable prompt for a development or review task',
+        'skills/poteto-help/references/recipes.md',
+        'skills/poteto-help/SKILL.md#copy-a-task-prompt', 'pstack_recipes list',
+        'A prompt, its upstream source line, the matching local entry points and their limits',
+        'List or render text. Starting a workflow or authorizing a merge is a separate action.'),
     'discover-functional-checks': Scenario(
         'Discover functional checks and new input examples for an exact code change', 'skills/interrogate/SKILL.md',
         'skills/interrogate/SKILL.md', 'interrogate_discovery propose',
@@ -235,6 +241,18 @@ SCENARIOS = {
         'skills/setup-benny/SKILL.md#run-the-two-event-roles', 'benny_automation serve',
         'Private queued event identity and a worker result bound to the source thread and deployment revision',
         'Each role uses the existing handoff, offline reproduction and draft authorization rules.'),
+    'route-reported-issue': Scenario(
+        'Suggest the team responsible for one reported behavior',
+        'automations/benny/skills/triage-issue-reports/references/routing.example.md',
+        'skills/triage-issue-reports/SKILL.md#route-a-report', 'benny_triage',
+        'One proposed destination backed by a cited code path or a report naming the area and error signature',
+        'Supply a local routing map. Ambiguous matches block rerouting. The command writes a local proposal.'),
+    'check-reviewed-option': Scenario(
+        'Check whether a documented command option flagged in a PR still differs at the tip',
+        'skills/poteto-mode/references/bugbot-triage.md',
+        'skills/babysit/SKILL.md#check-a-changed-option-in-a-documented-command', 'review_option_history',
+        'The selected comment, pinned revisions and corresponding option values in the Markdown examples',
+        'Read-only evidence about the chosen value. Runtime behavior and other review findings need separate checks.'),
     'triage-issue-reports': Scenario(
         'Classify a selected Benny report and check for existing tracker items',
         'automations/benny/skills/triage-issue-reports/SKILL.md',
@@ -451,6 +469,12 @@ SCENARIOS = {
         'Check whether required visual states are pixel-exact', 'skills/poteto-mode/playbooks/visual-parity.md',
         'skills/visual-parity/SKILL.md', 'visual_parity baseline', 'Frozen browser captures and pixel comparisons for declared states',
         'Capture the approved baseline before comparing the candidate.'),
+    'verify-notes-search': Scenario(
+        'Exercise Notes search with browser and CLI checks',
+        'skills/create-verification-skill/references/feature-map-example/search.md',
+        'examples/notes-create/README.md#verify-search', 'project_verify create --journey search',
+        'Title and body matches, archive filter, missing results, unavailable state and unchanged note data',
+        'Use the Notes example contract with Chromium and a disposable note store.'),
     'verify-notes-create': Scenario(
         'Exercise note creation, reopening and cancellation through the browser and CLI',
         'skills/create-verification-skill/references/feature-map-example/create-note.md',

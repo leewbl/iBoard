@@ -28,9 +28,9 @@ iBoard 原生的[阶段提示词](../workbench/prompt_profiles.py)将 24 条工�
 | 工作流程 | 22 | 0 | 0 | 22 |
 | 代理及工作者提示词 | 1 | 3 | 0 | 4 |
 | 自动化模板 | 2 | 0 | 1 | 3 |
-| 参考文件 | 7 | 1 | 5 | 13 |
+| 参考文件 | 11 | 1 | 1 | 13 |
 | 指南 | 1 | 0 | 13 | 14 |
-| **总计** | **74** | **25** | **19** | **118** |
+| **总计** | **78** | **25** | **15** | **118** |
 
 21 项仅列阶段提示的技能都是工程原则。另有 3 份代理提示词分别用于受委派的阶段、工作者和注释审查，1 份 TypeScript 模式参考进入阶段提示。实际运行证据的粒度是单个行为和使用环境，一个入口可同时包含已实测和只用夹具验证的步骤。例如 [OpenClaw Gateway 故障](../examples/openclaw-186875/README.md) 有真实旧版和候选版的断网对照。Benny 的历史候选复验结合了真实 OpenClaw、GitHub 读取与本机模拟 Slack。PR 栈的远端写入、检查与合并队列仍需真实账号联调。尚无逐项覆盖全部 118 份来源的运行记录，无法计算功能等价率。
 
@@ -48,6 +48,10 @@ OpenClaw #186914 的断网复验调用了历史版本的 Slack 路由函数。�
 
 Notes 示例在真实 Chromium 中从按钮和快捷键进入编辑器，并从列表重开网页和 CLI 创建的笔记。给取消操作加入误保存故障后，同一套验收发现多出一条记录。[Notes 操作与证据](../examples/notes-create/README.md)
 
+搜索用例验证了另一种容易漏掉的故障。只搜标题的版本能找到 `Quarterly plan`，但搜索正文中的 `budget` 时错误地返回空列表。环境自检仍正常，功能验收拦截了该候选。正确版本还区分存储不可用和搜索无结果，恢复后笔记数据摘要保持一致。[搜索记录、截图及无障碍树](../examples/notes-create/README.md#verify-search)
+
+Benny 分流试验使用模拟 Slack 消息和一次真实 Claude Code／GLM 调用。报告同时给出产品区域与格式错误原文时，模型建议将其归到 Slack 消息格式。独立审查发现截断产品名或错误原文会误匹配，修正后八个反例都被拦截。重放原回复仍得到相同去向。本次观察到的是本地建议，未向 Slack 或工单系统写入。[原始调用与复核摘要](../evidence/benny-report-routing.json)
+
 状态图示例复用了同一份模型检验产生的 Mermaid 文件，单独导出的 SVG 与断网容器内生成的 SVG 逐字节相同。队列容量模型在两次入队后违反了 `SingleActive` 不变量。[最短反例路径图](../examples/formal/openclaw-command-lane/evidence/chart.svg) · [模型检验摘要](../examples/formal/openclaw-command-lane/evidence/report.md) · [复跑入口](../skills/statechart/SKILL.md#render-retained-mermaid-files)
 
 按 OpenClaw 验收质量排，接下来优先验证以下差距。
@@ -56,7 +60,7 @@ Notes 示例在真实 Chromium 中从按钮和快捷键进入编辑器，并从�
 |---|---|---|
 | 发现验收遗漏 | 上游 `interrogate` 允许评审者针对真实代码自行编写新检查，协调者复跑后保留有效发现。iBoard 的评审者可在固定驱动的数据范围内提出新输入，引用需求原文和改动行，核对两次断网复跑。新增操作、设计原型和跨输入的根因合并仍需另验。[上游流程](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/interrogate/SKILL.md) · [本地选择流程](../skills/interrogate/SKILL.md) | 选一个遗漏边界输入的普通功能变更。原有用例全部通过，评审者在各自的断网环境中追加该输入并观测错误；另一个验证者用相同输入复跑。两份证据均与用户要求一致时保留发现，同时保留未能复现的提议及原因。 |
 | 大改动的独立终审 | 上游要求在上下文将满时缩小单阶段范围，将大批原文交给分工者。现有入口可以分段审查大改动。工作台逐段保存原文、评审者引用的原句和对应验收条件，再由只读终审者核对原始报告，决定整项任务能否交付。真实 OpenClaw 大改动的分段终审仍需单独验证。[上游原则](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/principle-guard-the-context-window/SKILL.md) · [当前终审实现](../workbench/autopilot.py) | 使用超过上限的实际证据，按验收条目审阅。汇总时能回到每条原始输出和提交。抽走一条关键运行证据后，最终门禁应指出受影响条目并停止交付。 |
-| PR 评审意见后续处理 | 上游 `babysit` 会核实意见、推动有证据的修复，提交后再按授权回复。iBoard 的 `pr_watch` 会列出未解决的讨论。选中一个线程后，可按 PR 的 head 和 base 读取首条意见及全部回复，保留每条评论的提交和回复关系。该入口完成取证，核实意见后自动修复并回帖仍待接入。[上游流程](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/poteto-mode/playbooks/babysit.md) · [本地观察入口](../skills/babysit/SKILL.md) | 在获准的个人 fork 上选一条普通功能意见与一条可用运行结果反证的意见。核对源提交和讨论身份，接受的改动通过独立复验，再检查回复所指的提交与观察；中断后恢复时保留原讨论和回复身份。 |
+| PR 评审意见后续处理 | 工作台已能读取指定讨论，对文档中被质疑的参数改动比对三个版本。[github/docs #43243](https://github.com/github/docs/pull/43243#discussion_r2892684586) 中四个示例的超时值在评审时确实从 5 秒改为 1 秒，后续提交均恢复为 5 秒。该结论只涉及文档里的值。CI 失败归因、修复后回帖及关闭讨论仍缺一条贯通的实测记录。[复跑命令与覆盖范围](../skills/babysit/SKILL.md#check-a-changed-option-in-a-documented-command) | 在获准的个人 fork 上选一条尚未解决的普通功能意见，按原评论复现，修复后在独立环境重跑，再用候选提交和原始结果起草回复。 |
 
 [`workbench.refactor`](../skills/refactor/SKILL.md) 在重构前冻结源提交、预期行为、驱动和允许改动的路径。它在断网 Docker 中使用同一份驱动，逐提交比较退出码和 stdout、stderr 原始字节。证据不完整或同一版本两次运行不一致时，结果记为未确定。`workbench.start --kind refactor` 将对照报告送入独立终审，创建、更新、合并 PR 前会重新核对报告、原始回执和同一份终审。
 
