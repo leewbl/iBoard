@@ -41,4 +41,4 @@ python3 -m workbench.project_verify drive-entrypoints --repo "$TARGET_REPO" --re
   --skill "$VERIFICATION_SKILL" --image "$LOCAL_IMAGE" --journey "$JOURNEY" --out "$EVIDENCE_DIR"
 ```
 
-Read `entrypoint_runs` in `result.json`. Each attempted route links to a separate execution report and digest. A failed drive triggers doctor again. An unhealthy doctor leaves subsequent routes marked `doctor-blocked`. Review the driver's assertions when judging whether the observations cover the original requirement.
+Read `entrypoint_runs` in `result.json`. Each attempted route links to a separate execution report and digest. A failed drive triggers doctor again. An unhealthy doctor leaves subsequent routes marked `doctor-blocked`. Read the driver's assertions and compare its claimed observation with the raw application output. For example, a receipt labeled `notes count` that shows only a note title leaves the count requirement unproven, even if the helper exits successfully.

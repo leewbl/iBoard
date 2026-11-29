@@ -259,8 +259,15 @@ def _entrypoint_observation(run, feature, entrypoint):
     lines = [line[len(prefix):] for line in run.get("stdout", "").splitlines() if line.startswith(prefix)]
     if len(lines) != 1 or run.get("stdout_truncated"):
         return None
+
+    def unique_fields(pairs):
+        fields = dict(pairs)
+        if len(fields) != len(pairs):
+            raise ValueError("ambiguous entrypoint receipt")
+        return fields
+
     try:
-        observed = json.loads(lines[0])
+        observed = json.loads(lines[0], object_pairs_hook=unique_fields)
     except (ValueError, RecursionError):
         return None
     if (not isinstance(observed, dict) or observed.get("feature") != feature

@@ -299,6 +299,7 @@ class ProjectVerificationTests(unittest.TestCase):
         line = 'IBOARD_ENTRYPOINT ' + json.dumps(expected)
         for output, truncated in [('JOURNEY_FIRST_PASS', False), (line + '\n' + line, False),
                                   (line, True), (line.replace('called info', ''), False),
+                                  (line.replace('{', '{"entrypoint":"fixture skills status",', 1), False),
                                   (line.replace('first', 'second'), False), ('IBOARD_ENTRYPOINT {', False)]:
             with self.subTest(output=output, truncated=truncated):
                 self.assertIsNone(project_verify._entrypoint_observation(
