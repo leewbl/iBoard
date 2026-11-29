@@ -405,7 +405,19 @@ def main(argv=None):
     parser.add_argument('--base', help='Expected base commit SHA of the first PR')
     parser.add_argument('--interval', type=int, default=30, help='Seconds between drive-mode polls')
     parser.add_argument('--timeout', type=int, default=600, help='Total watch limit in seconds')
+    parser.add_argument('--thread', help='Read every comment of a selected thread in threads-only mode')
     args = parser.parse_args(argv)
+    if args.thread is not None:
+        if args.mode != 'threads-only' or len(args.pr) != 1 or args.discover_stack:
+            parser.error('--thread needs --mode threads-only and a single selected PR')
+        from workbench import review_discussion
+        try:
+            report = review_discussion.read(args.repo, args.pr[0], args.thread, expected_head=args.head,
+                                            expected_base=args.base, timeout=args.timeout)
+        except (OSError, WatchError, delivery.DeliveryError) as error:
+            parser.error(str(error))
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0 if report['status'] == 'resolved' else 1
     try:
         report = watch(args.repo, args.pr, mode=args.mode, expected_head=args.head, expected_base=args.base,
                        interval=args.interval, timeout=args.timeout, discover=args.discover_stack,

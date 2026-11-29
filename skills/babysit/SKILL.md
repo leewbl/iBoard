@@ -30,6 +30,15 @@ from comments that can be disproved, and keep the PR's original criteria.
 Use the authorized task workflow for repairs so changed code goes through
 independent verification. Reply externally only when authorized.
 
+To inspect a specific discussion, take its thread ID from the observation and pin the PR head and base. This reads the original comment and all replies in order, including edits as observed, source commits, reply IDs and old line numbers.
+
+```sh
+python3 -m workbench.pr_watch --mode threads-only --repo OWNER/REPO --pr NUMBER \
+  --thread THREAD_ID --head HEAD_SHA --base BASE_SHA
+```
+
+The result describes that thread only. GitHub's resolution flag says whether the discussion is open. A repair still needs a product check on the candidate. The read fails when pages are missing, a comment repeats, the pinned revisions move, or the thread exceeds 500 comments or 1 MiB of text. It does not post a reply.
+
 For CI, distinguish a verified flaky run from failures caused by the diff.
 Retain the exact run and failed check, then use the authorized repair path.
 Report unavailable or pending checks separately from passing checks.
