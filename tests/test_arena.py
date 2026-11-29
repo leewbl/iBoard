@@ -83,12 +83,109 @@ class ArenaTests(unittest.TestCase):
         report = self.run_arena()
         self.assertEqual(report['status'],'verified')
         self.assertEqual(report['base_candidate'],'A1')
+        self.assertEqual(set(report['checklist'].values()), {'done'})
         self.assertFalse(report['baseline_verification']['passed'])
         self.assertEqual(report['scorecards']['openai']['answer']['recommendation'],'A2')
         self.assertEqual(report['independent_review']['verdict'],'PASS')
         self.assertEqual(Path(report['patch']).is_file(),True)
+        note = Path(report['synthesis_note']['path'])
+        self.assertEqual(cli.digest(note), report['synthesis_note']['sha256'])
+        self.assertIn('Cross-reviewer (openai)  A2', note.read_text())
+        self.assertIn('Rejected from A2', note.read_text())
         self.assertEqual(cli.sha(self.repo,'HEAD'),self.baseline)
         self.assertEqual(cli.git(self.repo,'status','--porcelain'),'')
+
+    def test_checklist_exists_before_baseline_execution_and_records_blocked_stage(self):
+        def baseline_failed(workspace, *args, **kwargs):
+            state = json.loads((self.root/'out'/'result.json').read_bytes())
+            self.assertEqual(state['checklist'], dict.fromkeys(arena.PHASES, 'pending') | {'frame': 'running'})
+            return {'container_created': False, 'cleanup_confirmed': False, 'error': 'Local image missing'}
+        report = self.run_arena(sandbox=baseline_failed)
+        self.assertEqual(report['checklist']['frame'], 'blocked')
+        self.assertEqual(report['checklist']['fan-out'], 'pending')
+
+    def test_claiming_a_graft_without_changing_the_base_blocks_export(self):
+        def edit(workspace, *args, **kwargs):
+            result = self.edit(workspace, *args, **kwargs)
+            if workspace.parent.name == 'synthesis':
+                notes = json.loads(result['stdout'])
+                source = notes['rejected'][0]['from']
+                result['stdout'] = json.dumps({'status': 'ready', 'rejected': [],
+                                               'grafts': [{'from': source, 'what': 'Added fallback handling.'}]})
+            return result
+        report = self.run_arena(editor=edit)
+        self.assertEqual(report['status'], 'blocked')
+        self.assertIn('unchanged', report['reason'])
+        self.assertFalse((self.root/'out'/'result.patch').exists())
+
+    def test_independent_review_receives_each_source_and_the_actual_graft_delta(self):
+        def edit(workspace, *args, **kwargs):
+            result = self.edit(workspace, *args, **kwargs)
+            if workspace.parent.name == 'A2':
+                (workspace/'app.js').write_text('exports.normalize = (name = "") => name.trim().toLowerCase();\n')
+            if workspace.parent.name == 'synthesis':
+                path = workspace/'app.js'
+                path.write_text(path.read_text().replace('(name)', '(name = "")'))
+                result['stdout'] = json.dumps({'status': 'ready', 'rejected': [],
+                                               'grafts': [{'from': 'A2', 'what': 'Handle an omitted name.'}]})
+            return result
+
+        def judge(prompt, model, timeout):
+            if prompt.startswith('Independently verify the synthesized'):
+                context = json.loads(prompt.split('\n',1)[1])['graft_review']
+                self.assertEqual(context['base'], 'A1')
+                self.assertEqual(set(context['base_to_donor']), {'A2'})
+                self.assertIn('(name = "")', context['base_to_donor']['A2'])
+                self.assertIn('(name = "")', context['base_to_final'])
+                self.assertEqual(context['grafts'][0]['from'], 'A2')
+                return {**self.judge(prompt, model, timeout),
+                        'graft_evidence': [{'from': 'A2', 'donor_line': next(line for line in
+                            context['base_to_donor']['A2'].splitlines() if line.startswith('+exports.')),
+                            'final_line': next(line for line in context['base_to_final'].splitlines()
+                                               if line.startswith('+exports.'))}]}
+            return self.judge(prompt, model, timeout)
+
+        report = self.run_arena(editor=edit, judge=judge)
+        self.assertEqual(report['status'], 'verified', report.get('reason'))
+
+    def test_shared_lines_and_invented_donor_lines_cannot_substantiate_grafts(self):
+        shared = 'exports.normalize = (name) => name.trim().toLowerCase();'
+        def edit(workspace, *args, **kwargs):
+            result = self.edit(workspace, *args, **kwargs)
+            if workspace.parent.name in ('A1', 'A2'):
+                (workspace/'app.js').write_text(shared + '\n' + ('exports.policy = "empty";\n'
+                                                               if workspace.parent.name == 'A2' else ''))
+            else:
+                with (workspace/'app.js').open('a') as file:
+                    file.write('exports.flag = true;\n')
+                result['stdout'] = json.dumps({'status': 'ready', 'rejected': [],
+                    'grafts': [{'from': 'A2', 'what': 'Transferred the empty-input policy.'}]})
+            return result
+
+        def judge(prompt, model, timeout):
+            if prompt.startswith('Independently verify the synthesized'):
+                return {'verdict': 'PASS', 'reason': 'The stated feature was retained.',
+                        'graft_evidence': [{'from': 'A2', 'donor_line': '+' + shared,
+                                            'final_line': '+exports.flag = true;'}]}
+            return self.judge(prompt, model, timeout)
+
+        report = self.run_arena(editor=edit, judge=judge)
+        self.assertEqual(report['status'], 'blocked')
+        self.assertIn('donor_line', report['reason'])
+        self.assertFalse((self.root/'out'/'result.patch').exists())
+
+    def test_synthesis_cannot_change_a_consensus(self):
+        def edit(workspace, *args, **kwargs):
+            result = self.edit(workspace, *args, **kwargs)
+            source = 'exports.normalize = (name) => name.trim().toLowerCase();\n'
+            if workspace.parent.name == 'synthesis':
+                source += 'exports.extra = true;\n'
+            (workspace/'app.js').write_text(source)
+            return result
+        report = self.run_arena(editor=edit)
+        self.assertEqual(report['status'], 'blocked')
+        self.assertIn('consensus', report['reason'])
+        self.assertFalse((self.root/'out'/'result.patch').exists())
 
     def test_verification_failure_withholds_the_synthesized_patch(self):
         def bad_edit(workspace,*args,**kwargs):
@@ -122,6 +219,22 @@ class ArenaTests(unittest.TestCase):
             for score in candidate['scores']:
                 score['score'] = 4
         self.assertEqual(arena._scores(answer,report['candidates'],self.rubric)[0],'A1')
+
+    def test_tied_judges_keep_the_raw_votes_and_tie_break_reason(self):
+        def tie(prompt):
+            answer = self.score(prompt, 'A1')
+            for row in answer['candidates']:
+                for criterion in row['scores']:
+                    criterion['score'] = 4
+            answer['recommendation'] = 'tie'
+            return answer
+
+        report = arena.run(self.manifest, self.root/'tied', editor=self.edit, sandbox=self.runcheck,
+                           picker=lambda prompt, timeout: json.dumps(tie(prompt)),
+                           judge=lambda p, m, t: self.judge(p, m, t) if p.startswith('Independently verify') else tie(p))
+        self.assertEqual(report['status'], 'verified', report.get('reason'))
+        self.assertEqual(report['base_candidate'], 'A1')
+        self.assertIn('Both judges reported a tie', report['base_reason'])
 
     def test_recovers_one_invalid_scorecard_and_retains_attempts(self):
         for invalid in ('extra-prose', 'missing-candidate'):

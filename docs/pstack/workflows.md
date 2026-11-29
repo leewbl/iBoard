@@ -9,7 +9,7 @@
 | 源码 | 触发情形 | 产物和证据 | 宿主依赖 | iBoard 状态和接入条件 |
 | --- | --- | --- | --- | --- |
 | [`architect`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/architect/SKILL.md) | 跨函数或模块的复杂设计 | 比较至少两套类型、签名及模块边界，说明状态所有者和选型 | 代码读取；争议设计调用 Arena | 原生入口基于固定提交生成两套备选并独立比较。[双调用方对照实验](../../evidence/pstack-architect-caller-paths.json)互换两个方案的顺序，两次盲审都选中了由 Account 统一决定回退规则的方案。实验使用固定提案，未运行应用。明确批准的双方案可进 Arena，胜出提交进入 Feature 任务并复验运行条件。真实项目的完整 PR 交付仍待验证。 |
-| [`arena`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/arena/SKILL.md) | 同一复杂任务有多个合理方案 | 隔离候选、逐项评分、独立跨供应商评审和综合后验证 | Cursor Task 或 Claude Agent，角色模型、工件目录和工作树 | 已有代码补丁入口。候选从同一基线并发生成，盲评、综合、断网验证和独立终审后导出。Codex 明确返回型号不存在时按已批准的名单递补，每次保留调用回执。其他产物和额外供应商适配待接入。 |
+| [`arena`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/arena/SKILL.md) | 同一复杂任务有多个合理方案 | 隔离候选、逐项评分、独立跨供应商评审和综合后验证 | Cursor Task 或 Claude Agent，角色模型、工件目录和工作树 | 已有代码补丁入口。候选从同一基线并发生成，盲评、综合、断网验证和独立终审后导出。对[落选方案的改动归属](../../evidence/pstack-arena-graft-review.json)，终审用同一获选提交作基准，对照落选方案和最终改动，并核对两端引文。Codex 明确返回型号不存在时按已批准的名单递补，每次保留调用回执。其他产物和额外供应商适配待接入。 |
 | [`automate-me`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/automate-me/SKILL.md) | 将个人工作习惯整理为模式技能 | 工作区内重复信号及证据、用户确认后的模式技能 | Cursor 会话、Task、AskQuestion、create-skill；Claude 需适配会话和创作入口 | [原生入口](../../skills/automate-me/SKILL.md)收集明确选定且属于当前工作区的 Claude Code 会话，按周独立分析并核对跨会话依据。确认后生成模式技能草稿，更新可保留原有条目。 |
 | [`benchmark-checklist`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/benchmark-checklist/SKILL.md) | 发布性能数据、比较实现或检验优化 | 正确性、实际工作量、瓶颈、参数、交替复测与中位数/范围；证据不足判未确定 | 可观测环境、同构样本、分析器或既有基准工具 | 原生入口核对固定负载、输出、错误和速率界限，交替测量并报告中位数和范围。声明方向性差异时要求调优、独立剖析证据和适用的端到端数据。 |
 | [`blast-radius`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/blast-radius/SKILL.md) | 检查改动跨调用方、协议或边界的影响 | 提出关键前提，用真实执行证明，标出复现和未证实风险 | 固定候选、指定下游源码、断网 Docker 与独立评审 | [原生入口](../../skills/blast-radius/SKILL.md)分析固定 diff 和下游源码，可映射多项批准探针。审计两个独立容器和两个模型意见，标出已证明、已复现回归和未证明项。可绑定任务阻断无证据的交付。自动搜索全部依赖和运行中应用仍由项目入口提供。 |
@@ -43,6 +43,12 @@
 | [`typescript-best-practices`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/typescript-best-practices/SKILL.md) | 阅读或编辑 TypeScript | 以类型和边界校验维持不变量，检查具体改动的类型与运行行为 | TypeScript 工具链及项目约定，参考模式文件 | [原生入口](../../skills/typescript-best-practices/SKILL.md)在任务提示词引入类型与边界规则。断网容器使用真实编译器核对同一项目的基线和候选，独立复跑拒绝缺失覆盖，源码复验检查编译器无法证明的谓词等问题。运行时行为沿用任务的独立验收。 |
 | [`unslop`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/unslop/SKILL.md) | 删去文本中重复、空泛或冗长表达 | 保留事实、语义与证据的简洁稿 | 目标文本与事实记录 | [原生入口](../../skills/unslop/SKILL.md)沿用固定规则编号审阅或改写原文。保存差异，核对数字、代码和链接，再由独立会话检查事实、语气和原意。 |
 | [`why`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/why/SKILL.md) | 问为何采用原设计、某版本行为或阈值 | 引用原提交、PR 讨论和相关记录，分清记录与推断 | Git 历史与只读 forge 查询 | [原生只读入口](../../skills/investigate/SKILL.md)可指定 PR，也可用 `--discover-prs` 优先按选中行的提交查找关联 PR，再补查近期文件历史。浅克隆要核对 PR 的实际改动路径，结果保留已读讨论、来源和取证缺口。其他历史资料待接入。 |
+
+### Arena 的合成与复验
+
+在一个名字规范化 CLI 的盲测里，两个最终补丁都通过了大小写和空串测试，都声称移植了“省略参数时返回空串”。审查者看到了两份以获选提交为起点的 Git 差异。它放行了真正移植默认值的补丁，拒绝了只改 Unicode 规范化的补丁。审查之后才执行的缺参用例证实了两项判断。两次独立审查分别耗时 7.273 秒和 6.587 秒。这次试验固定了候选和评分，使用隔离的本地 Node，原始结果中记录了隔离方式。[实验记录](../../evidence/pstack-arena-graft-review.json) · [复跑脚本](../../examples/arena-graft/fixture.py)
+
+另一次试验单独检查 OpenAI 担任合成者的表现。当两个补丁相同时，它保留原提交并说明了取舍；给出功能互补的候选时，它保留获选方案的空白字符处理，移植另一候选的缺省参数处理。合成后通过 6 个留出的 Node 用例，两个输入候选分别通过 4 项和 3 项。该试验执行了真实 Git 操作和模型调用，覆盖范围限于合成阶段。[输入、补丁和逐例结果](../../evidence/pstack-arena-openai-synthesis.json)
 
 ## `poteto-mode` 工作流程
 

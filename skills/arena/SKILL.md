@@ -6,8 +6,7 @@ disable-model-invocation: true
 
 # Compare alternative implementations
 
-Open a checklist for framing, candidate execution, cross-judging, selection,
-synthesis and verification. Freeze one request, a small editable scope, a
+Read the six-phase checklist in `result.json` while the command runs. It is written before the first sandbox check and identifies the phase that stopped if the run is blocked. Freeze one request, a small editable scope, a
 tracked offline acceptance command and three to six concrete rubric items.
 The acceptance script is outside the editable scope.
 
@@ -71,3 +70,21 @@ gates the exported patch. The report
 links to candidate patches, raw checks, scorecards, synthesis notes and final
 verification. The command currently supports text code patches. Export
 requires a successful cross-scorecard and an independent semantic review.
+
+
+## Trace a contribution from a losing candidate
+
+Read `synthesis-note.txt` next to the exported patch for the base decision, both votes, dropouts,
+and the reasons each alternative was retained or rejected. Open `synthesis/graft-review.json` alongside `synthesis/independent-review.json`.
+Each donor diff starts at the selected candidate. The final diff starts at the
+same commit, so a line that both candidates already had cannot establish a
+transfer. The independent reviewer checks whether the cited changes implement
+the behavior described in each graft. A passing judgment for a graft must
+quote a changed line from its donor and another from the synthesis. Inspect
+both diffs when the final implementation adapts the donor's approach.
+
+When every patch agrees, synthesis keeps the consensus code. An unchanged
+selection records the reasons for rejecting the other alternatives. An OpenAI
+synthesis seat can return an empty patch for that outcome. An unexplained
+change, missing donor evidence or failed independent check withholds export.
+The Feature design comparison separately retains its exact verified winner.
