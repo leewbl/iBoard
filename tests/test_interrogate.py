@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from workbench import cli, interrogate, interrogate_discovery, interrogate_snapshot, model_profiles
+from workbench import cli, interrogate, interrogate_discovery, interrogate_examples, interrogate_snapshot, model_profiles
 
 
 class InterrogateTests(unittest.TestCase):
@@ -274,6 +274,135 @@ class InterrogateTests(unittest.TestCase):
             self._validate(no_snapshot)
         self.assertIn('different later edit', state.read_text())
         self.assertEqual(len(self.calls), 2)
+
+    def _new_examples(self, *answers):
+        self._profile()
+        self.config['example_drivers'] = [{
+            'id': 'sample', 'command': ['node', '/workspace/check.mjs'], 'intent': 'Observe the named state.',
+            'inputs': {'step': {'min': 0, 'max': 10}}, 'result': ['active', 'pending']}]
+        path = self.directory / 'catalog.json'
+        cli.write(path, {'schema': 1, **self.config})
+        row = {'driver': 'sample', 'input': {'step': 0}, 'expected': 'active', 'line': 'L2',
+               'issue_line': 'I1', 'reason': 'The first observation must already be active.'}
+
+        def propose(route, prompt, _):
+            self.assertNotIn('/workspace/check.mjs', prompt)
+            self.assertIn('issue_lines', prompt)
+            override = answers[0 if route['provider'] == 'glm' else 1] if answers else {}
+            return self._profile_reply(route, {'cases': [], 'examples': [{**row, **override}]})
+
+        return interrogate_discovery.propose(repo=self.repo, baseline=self.baseline, candidate=self.candidate,
+            intent=self.intent, catalog=path, scope=['state.mjs'], out=self.directory/'discovery',
+            required=['init'], invoke=propose)
+
+    def test_fresh_examples_preserve_required_checks_and_compare_independent_observations(self):
+        result = self._new_examples()
+        self.assertEqual(result['status'], 'ready', result.get('reason'))
+        plan, config = interrogate_discovery.load(result['plan'], result['sha256'])
+        self.assertEqual(len(plan['selected']), 2)
+        original, fresh = config['probes']
+        self.assertEqual(original['id'], 'init')
+        self.assertEqual(fresh['command'], ['node', '/workspace/check.mjs', '--iboard-input', '{"step":0}'])
+        self.assertEqual(plan['examples']['reviewer-1'][0]['issue_quote'], self.intent.rstrip())
+        def final(route, prompt, _):
+            disposition = 'contradicts-requirement' if 'ADJUDICATE OPTIONAL' in prompt else None
+            return self._example_review(route, prompt, fresh, disposition, 'pending')
+
+        for name, actual, expected_status in [('mismatch', 'pending', 'blocked'), ('passing', 'active', 'clear')]:
+            self.calls.clear()
+            self.matchers = ['ACTIVE_MARKER', 'IBOARD_RESULT "' + actual + '"'] * 2
+            output = self.directory / name
+            report = interrogate_discovery.execute(result['plan'], result['sha256'], output,
+                run=lambda **args: self._run(**args, profile_invoke=final))
+            self.assertEqual(report['status'], expected_status, report.get('reason'))
+            self.assertEqual(report['findings'], [fresh['id']] if name == 'mismatch' else [])
+            self.assertEqual(report['observed_example_mismatches'], [fresh['id']] if name == 'mismatch' else [])
+            self.assertEqual(report['example_dispositions'][fresh['id']]['status'],
+                             'confirmed-finding' if name == 'mismatch' else 'matched')
+            self.assertEqual(len(self.calls), 4)
+            self.assertEqual(len(set(self.calls)), 2)
+            if expected_status == 'clear':
+                self.assertEqual(interrogate.validate_receipt(output/'result.json', report, repo=self.repo,
+                    baseline=self.baseline, candidate=self.candidate, request_sha256=self.digest)['status'], 'clear')
+                del report['discovery']
+                with self.assertRaisesRegex(ValueError, 'digest-bound'):
+                    interrogate.validate_receipt(output/'result.json', report, repo=self.repo,
+                        baseline=self.baseline, candidate=self.candidate, request_sha256=self.digest)
+
+    def _example_review(self, route, prompt, fresh, disposition, actual):
+        reply = self._answer(prompt, 'clear')
+        verdict = 'blocked' if disposition in ('contradicts-requirement', 'unsupported') else 'clear'
+        reply['checks'].append({**reply['checks'][0], 'id': fresh['id'], 'verdict': verdict})
+        reply['verdict'] = verdict
+        if disposition:
+            reply['example_assessments'] = [{
+                'id': fresh['id'], 'disposition': disposition, 'issue_line': 'I1', 'expected': fresh['example']['expected'],
+                'actual': actual, 'source_quote': "import state from './state.mjs';", 'observations': ['a', 'b'],
+                'reason': 'The driver reads the actual state after initialization; compare it with the requested active state.'}]
+        return self._profile_reply(route, reply)
+
+    def test_dismissed_prediction_requires_grounded_unanimity_and_passing_controls_in_replay(self):
+        plan = self._new_examples({'expected': 'pending'}, {'expected': 'pending'})
+        _, config = interrogate_discovery.load(plan['plan'], plan['sha256'])
+        fresh = config['probes'][1]
+        for name, disposition, control, expected_status in [
+                ('dismissed', 'satisfies-requirement', 'ACTIVE_MARKER', 'clear'),
+                ('disputed', 'unsupported', 'ACTIVE_MARKER', 'blocked'),
+                ('missing', None, 'ACTIVE_MARKER', 'blocked'),
+                ('failed-control', 'satisfies-requirement', 'wrong state', 'blocked')]:
+            self.calls.clear()
+            self.matchers = [control, 'IBOARD_RESULT "active"'] * 2
+            output = self.directory / name
+            result = interrogate_discovery.execute(plan['plan'], plan['sha256'], output, run=lambda **args: self._run(
+                **args, profile_invoke=lambda route, prompt, _: self._example_review(route, prompt, fresh,
+                    'satisfies-requirement' if route['provider'] == 'glm' else disposition, 'active')))
+            self.assertEqual(result['status'], expected_status, result.get('reason'))
+            verdict = result['example_dispositions'][fresh['id']]
+            self.assertEqual(verdict['status'], {'failed-control': 'dismissed', 'missing': 'incomplete-review'}.get(name, name))
+            self.assertEqual(result['findings'], ['init'] if name == 'failed-control' else [])
+            if expected_status == 'clear':
+                kwargs = dict(repo=self.repo, baseline=self.baseline, candidate=self.candidate, request_sha256=self.digest)
+                self.assertEqual(interrogate.validate_receipt(output/'result.json', result, **kwargs)['status'], 'clear')
+                verdict['reviews']['reviewer-1']['reason'] = 'Edited after the review.'
+                with self.assertRaisesRegex(ValueError, 'recorded example dispositions'):
+                    interrogate.validate_receipt(output/'result.json', result, **kwargs)
+
+    def test_disagreeing_or_ungrounded_expectations_do_not_authorize_execution(self):
+        plan = self._new_examples({}, {'expected': 'pending'})
+        self.assertEqual(plan['status'], 'inconclusive')
+        self.assertIn('conflicting expected results', plan['reason'])
+        self.assertEqual(set(plan['examples']), {'reviewer-1', 'reviewer-2'})
+        with self.assertRaisesRegex(ValueError, 'approve a completed'):
+            interrogate_discovery.execute(plan['plan'], plan['sha256'], self.out)
+        original = plan['examples']['reviewer-1'][0]
+        row = {k: original[k] for k in ('driver', 'input', 'expected', 'line', 'issue_line', 'reason')}
+        for change in ({'input': {'step': True}}, {'input': {'step': 20}}, {'expected': 'unknown'},
+                       {'line': 'L9'}, {'issue_line': 'I9'}, {'command': ['sh', 'new.sh']}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                interrogate_examples.inspect({**row, **change}, self.config['example_drivers'],
+                                             {'L2': 'changed text'}, {'I1': 'original intent'})
+
+    def test_semantic_disposition_needs_grounded_source_and_exact_typed_observation(self):
+        case = {'observation': 'needs-review', 'expected': 1, 'actual': 0}
+        row = {'id': 'switch', 'disposition': 'contradicts-requirement', 'issue_line': 'I1',
+               'source_quote': 'observe_switch()', 'expected': 1, 'actual': 0, 'observations': ['a', 'b'],
+               'reason': 'The original issue requires this switch to be active.'}
+        def assess(detail):
+            answer = {'checks': [{'id': 'switch', 'verdict': 'blocked'}], 'example_assessments': [detail]}
+            return interrogate_examples.assess(answer, {'switch': case}, {'switch': {'text': 'observe_switch()'}},
+                                               'New switches should be active.')
+        self.assertEqual(assess(row)[1]['switch']['issue_quote'], 'New switches should be active.')
+        for override in ({'issue_line': 'I9'}, {'source_quote': 'some_other_source()'}, {'actual': False},
+                         {'expected': True}, {'observations': ['a']}, {'disposition': 'satisfies-requirement'}):
+            with self.subTest(override=override), self.assertRaises(ValueError):
+                assess({**row, **override})
+
+    def test_missing_or_ambiguous_driver_output_is_inconclusive(self):
+        for output in ('', 'IBOARD_RESULT   ', 'IBOARD_RESULT {"value":1}', 'IBOARD_RESULT 1\nIBOARD_RESULT 0'):
+            with self.subTest(output=output):
+                self.assertEqual(interrogate_examples.outcome({'stdout': output, 'exit_code': 0}, 1), 'inconclusive')
+        self.assertEqual(interrogate_examples.outcome({'stdout': 'IBOARD_RESULT 1', 'exit_code': 1}, 1), 'inconclusive')
+        self.assertEqual(interrogate_examples.outcome({'stdout': 'IBOARD_RESULT true', 'exit_code': 0}, 1), 'mismatch')
 
     def test_discovery_does_not_accept_model_authored_commands(self):
         self._profile()

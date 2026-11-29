@@ -63,3 +63,25 @@ python3 -m workbench.interrogate_discovery execute --plan "$DISCOVERY/plan.json"
 ```
 
 Review the selected cases before approving execution. The plan binds the exact request, diff, tracked probe bytes, model profile and proposal receipts. It runs only approved catalog commands. It retains empty or invalid proposals without treating them as verified coverage. Findings come from the repeated runtime observations and remain separate from what reviewers nominated.
+
+### Let a reviewer try a new input
+
+For an ordinary product calculation, add `example_drivers` to the profiled catalog. Keep the driver identical at the baseline and candidate. This example allows a reviewer to choose any whole order size from 0 through 60, including values outside the existing test list.
+
+```json
+{
+  "example_drivers": [{
+    "id": "tray-count",
+    "command": ["node", "/workspace/observe.mjs"],
+    "intent": "Read the tray count returned by the packing CLI for this order.",
+    "inputs": {"cups": {"min": 0, "max": 60}},
+    "result": {"min": 0, "max": 60}
+  }]
+}
+```
+
+The driver accepts `--iboard-input` followed by a JSON object. It calls the product entry point and writes one `IBOARD_RESULT` line containing the observed JSON scalar. For example, if the CLI reports two trays it prints `IBOARD_RESULT 2`. The runner keeps the predicted value outside the driver's arguments. Review the driver before approving the catalog to ensure it actually calls the product and faithfully returns its result.
+
+Use the same `propose` and `execute` commands above. Each proposed input cites a changed line and a line of the original request. Keep existing mandatory checks with `--required`. Inspect the selected input, the reviewer's prediction and the cited requirement before executing the exact plan. All selected cases run on the same candidate in two clean worktrees with separate disconnected containers.
+
+A repeated difference from a reviewer's prediction goes back to the panel. Read `example_dispositions` alongside both raw runs. A `confirmed-finding` means the reviewers agreed that the observed result violates the cited requirement. A `dismissed` prediction records why the actual result satisfies the request and may clear only when the mandatory checks and independent review also pass. Disagreement, missing evidence and inconclusive runs withhold approval. The proposal receipts identify who suggested each example. Cases share an ID when they use the same driver and input; separate inputs may still reach the same underlying defect.

@@ -160,10 +160,10 @@ SCENARIOS = {
         'Hash-bound candidate and retained functional review receipts',
         'Capture selected worktree files or the visible diff. The original branch and staging remain intact.'),
     'discover-functional-checks': Scenario(
-        'Select existing product checks for an exact code change', 'skills/interrogate/SKILL.md',
+        'Discover functional checks and new input examples for an exact code change', 'skills/interrogate/SKILL.md',
         'skills/interrogate/SKILL.md', 'interrogate_discovery propose',
-        'Diff-linked catalog selections and a plan for two independent offline runs',
-        'The review panel selects approved tracked checks. Execution requires the exact selection digest.'),
+        'Diff-linked catalog selections, requirement-cited examples and a plan for two independent offline runs',
+        'Reviewers may select approved checks and supply data for a declared driver. Execution requires the exact plan digest.'),
     'figure-it-out': Scenario(
         'Design and execute a custom playbook when no narrower workflow fits', 'skills/figure-it-out/SKILL.md',
         'skills/figure-it-out/SKILL.md', 'figure_it_out freeze',
