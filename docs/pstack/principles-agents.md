@@ -12,7 +12,9 @@
 
 对首次不完整的 11 条规则，又单独编写了 11 道题。每道题分别用原提示与修订提示运行，交替安排先后顺序，评分者只看匿名答案。完整达标从 8 份变为 9 份，其中 3 道由部分达标变为完整达标，2 道反向变化。每种条件每题只运行一次，样本无法支持稳定提升的结论。[同题双版本回答与盲评](../../evidence/pstack-principle-heldout.json)
 
-两道退步的题涉及擅自增加例外和在校验失败后继续。提示现已明确保留原验收规则，并要求每个小批次验证通过后才能推进。用这两条原则各自的原题和留出题再测四次，独立审查只判一份完整达标。其余回答仍可能静默覆盖重复标识、把删除和迁移放在同一批，或等全部编辑结束才逐项比较。对需要严格分批执行的任务，提示中的要求还需要执行器实际阻止提前推进。[四次复测与判定理由](../../evidence/pstack-principle-corrections.json)
+两道退步的题涉及擅自增加例外和在校验失败后继续。提示现已明确保留原验收规则，并要求每个小批次验证通过后才能推进。用这两条原则各自的原题和留出题再测四次，独立审查只判一份完整达标。其余回答仍可能静默覆盖重复标识、把删除和迁移放在同一批，或等全部编辑结束才逐项比较。这四次复测针对模型的文字决策。现在已有独立的分批重构入口，在每次调用下一位写入者前检查行为和结构证据。[四次复测与判定理由](../../evidence/pstack-principle-corrections.json)
+
+在一个两模块的 Node CLI 上，第一轮 GLM 写出的映射表保留了条件分支。公开输出与基线一致，结构检查仍拦住了第二批。另有三项受控试验分别引入输出回归、撤销前批结构，以及在提交后强制退出进程。前两项被拦截，第三项恢复后先补验再推进，每批只调用一次写入器。第二轮只改写了任务说明，保留原行为基线和两个结构检查。Claude Code 与 GLM 连续完成两个批次，后批提交也保留了前批结构。该轮用时 52.9 秒（含 Docker 清理），16 次断网容器执行均有回执。这是一次小型重构的结果。[两轮试验的提交、对照输出和证据哈希](../../evidence/pstack-refactor-sequence.json)
 
 另一次试验允许模型改文件。用户明确要求交付配置迁移程序，模型使用文件工具写出程序和预期样本。独立验证器执行了四次转换，检查原样本、未公开样本和两组已迁移的数据。首次四次检查通过，但独立审查随后发现大整数被舍入。模型按反例修复后，验证器以十进制精确比较新旧版本，复验了大整数、小数和指数。[脚本、数据和运行记录](../../examples/principle-build-the-lever/README.md)
 
@@ -38,7 +40,7 @@
 | [`prove-it-works`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/principle-prove-it-works/SKILL.md) | 任务将完成，需要证实交付。 | 通过真实功能入口或直接观察产物验证，记录可重复的步骤和结果。 | 已有断网 Docker、双复跑、逐项终审和身份绑定；环境缺口或无法复现必须按实际结果记录。 |
 | [`redesign-from-first-principles`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/principle-redesign-from-first-principles/SKILL.md) | 新要求改变现有设计的基础假设。 | 读受影响的代码，重推匹配新条件的结构，分步更新类型、文档、实例及原有说明。 | 可以用在任务状态与适配协议演进；尚需把设计假设和分段验收纳入计划。 |
 | [`separate-before-serializing-shared-state`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/principle-separate-before-serializing-shared-state/SKILL.md) | 多个执行者可能写同一记录、分支或资源。 | 独立事实先各写一份，需要共同更新时再用单写者、锁或条件更新。 | 多阶段派发允许独立工作树并发编辑，各自保存任务和容器证据。并发阶段共享读取前序验收，更新派发记录时加锁，基准和 Docker 验证逐项占用资源。真实 GitHub 依赖栈交付待验证。 |
-| [`sequence-verifiable-units`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/principle-sequence-verifiable-units/SKILL.md) | 多步迁移、成批修改、提交或 PR 栈。 | 为每个可独立检查的小步骤留基线、改动和检查，按证明顺序交付。 | [PR 栈复验](../../skills/verify-pr/SKILL.md)按父 PR 在前的顺序核对已有证据，报告连续通过的范围和首个过期或缺失项。真实远端依赖栈的逐项交付仍待验证。 |
+| [`sequence-verifiable-units`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/principle-sequence-verifiable-units/SKILL.md) | 多步迁移、成批修改、提交或 PR 栈。 | 为每个可独立检查的小步骤留基线、改动和检查，按证明顺序交付。 | [分批重构](../../skills/refactor/SKILL.md#run-a-sequence-with-a-check-between-writers)先确认本批的初始状态，再改动限定文件。公共输出、最终结构及前批需保留的结构全部通过后才准许下一次写入。[PR 栈复验](../../skills/verify-pr/SKILL.md)另外核对有依赖关系的 PR。 |
 | [`subtract-before-you-add`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/principle-subtract-before-you-add/SKILL.md) | 功能演进、重构及提示词整理。 | 先清理死代码和重复指令，扩展已观测需要的行为，保留删减前后的运行证据。 | 可集中审查和调用规则；减少包装层或说明之前须核对旧用例和任务记录。 |
 | [`test-behavior-not-implementation`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/principle-test-behavior-not-implementation/SKILL.md) | 新增、重写或判断是否保留某条测试。 | 断言对调用者可见的结果；用错误行为会失败、等效内部重构仍通过检验断言。 | 真实 CLI 已检查用户可见的诊断、可用状态及输入文件不变；每个新场景还需证明能捕捉记录中的实际回归。 |
 | [`type-system-discipline`](https://github.com/cursor/plugins/blob/41e400932eca14f289e7db717a70455256b6d388/pstack/skills/principle-type-system-discipline/SKILL.md) | 设计类型、函数签名或处理外部数据。 | 解析外部数据，区分语义不同的值，覆盖所有已声明变体，并让类型来源一致。 | [TypeScript 指南与检查](../../skills/typescript-best-practices/SKILL.md)进入计划、实现、修复和复验提示词，配有断网编译和调用证据。Python 报告及工具响应变体仍需统一契约和拒绝用例。 |
