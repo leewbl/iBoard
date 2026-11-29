@@ -8,7 +8,7 @@ QUERY = '''
 query($thread:ID!, $after:String, $count:Int!) {
   node(id:$thread) {
     ... on PullRequestReviewThread {
-      id path line originalLine isOutdated isResolved
+      id path line originalLine diffSide startDiffSide startLine originalStartLine isOutdated isResolved
       pullRequest { number url state isDraft headRefOid baseRefOid }
       comments(first:$count, after:$after) {
         totalCount pageInfo { hasNextPage endCursor }
@@ -36,7 +36,7 @@ class DiscussionReader(pr_watch.GitHubReader):
 
 
 def read(repo, number, thread_id, *, expected_head=None, expected_base=None, timeout=600, reader=None,
-         page_size=20):
+         page_size=20, include_anchor=False):
     if (not isinstance(repo, str) or not pr_watch.REPO.fullmatch(repo) or type(number) is not int or number < 1
             or not isinstance(thread_id, str) or not thread_id.strip() or len(thread_id) > 256
             or type(page_size) is not int or not 1 <= page_size <= 50
@@ -74,6 +74,10 @@ def read(repo, number, thread_id, *, expected_head=None, expected_base=None, tim
             raise pr_watch.WatchError('review discussion is incomplete or exceeds 500 comments')
         identity = (pr_watch._identity(pull), thread['isResolved'], thread['isOutdated'],
                     thread.get('path'), thread.get('line'), thread.get('originalLine'), total)
+        if include_anchor:
+            fields = ('diffSide', 'startDiffSide', 'startLine', 'originalStartLine')
+            anchor = {key: thread[key] for key in fields if key in thread}
+            identity += (anchor,)
         if initial is not None and identity != initial:
             raise pr_watch.SnapshotChanged('discussion or PR changed during pagination')
         initial = identity
@@ -97,4 +101,5 @@ def read(repo, number, thread_id, *, expected_head=None, expected_base=None, tim
     return {'schema': cli.SCHEMA, 'mode': 'threads-only', 'status': 'resolved' if thread['isResolved'] else 'unresolved',
             'repo': repo, 'pr': number, 'head': head, 'base': base, 'thread': thread_id,
             'path': thread.get('path'), 'line': thread.get('line'), 'original_line': thread.get('originalLine'),
-            'outdated': thread['isOutdated'], 'observed_at': cli.now(), 'comments': messages}
+            'outdated': thread['isOutdated'], 'observed_at': cli.now(), 'comments': messages,
+            **({'anchor': anchor} if include_anchor else {})}
