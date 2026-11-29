@@ -44,7 +44,11 @@ iBoard 原生的[阶段提示词](../workbench/prompt_profiles.py)将 24 条工�
 
 OpenClaw #186914 的断网复验调用了历史版本的 Slack 路由函数。旧版把顶层消息指向当前消息的线程，修复版两次都选择了顶层，真正的线程回复在三个运行环境里都保留原线程。两名评审者另外提出的输入只改变了时间戳。第二次要求覆盖其他线程来源，两名评审者都提出了传输线程和回复目标用例，其中一份提案重复选择固定用例，计划被拦截，两个新来源的行为仍待实测。本次仅观测到函数的返回值。[版本、观测与拒绝记录](../evidence/openclaw-186914-discovery.json)
 
-两份参考文件也有了可运行的对照。Notes 示例在真实 Chromium 中从按钮和快捷键进入编辑器，并从列表重开网页和 CLI 创建的笔记。给取消操作加入误保存故障后，同一套验收发现多出一条记录。状态图示例复用了同一份模型检验产生的 Mermaid 文件，单独导出的 SVG 与断网容器内生成的 SVG 逐字节相同。该检验在两次入队后报告 `SingleActive` 违例。[最短反例路径图](../examples/formal/openclaw-command-lane/evidence/chart.svg) · [模型检验输出摘要](../examples/formal/openclaw-command-lane/evidence/report.md)。[Notes 操作与证据](../examples/notes-create/README.md) · [状态图复跑入口](../skills/statechart/SKILL.md#render-retained-mermaid-files)
+独立审查还构造了一项会丢失线程的回归。旧门禁允许模型错把“回到顶层”写成预期，再据此放行错误候选。修正后，提案、实际运行和证据回放分别核对同一条产品要求。已有线程必须保留原线程，即使两名模型都同意错误结果，门禁也会拦截。该反例在本地测试驱动中验证。[门禁回归用例](../tests/test_interrogate.py)
+
+Notes 示例在真实 Chromium 中从按钮和快捷键进入编辑器，并从列表重开网页和 CLI 创建的笔记。给取消操作加入误保存故障后，同一套验收发现多出一条记录。[Notes 操作与证据](../examples/notes-create/README.md)
+
+状态图示例复用了同一份模型检验产生的 Mermaid 文件，单独导出的 SVG 与断网容器内生成的 SVG 逐字节相同。队列容量模型在两次入队后违反了 `SingleActive` 不变量。[最短反例路径图](../examples/formal/openclaw-command-lane/evidence/chart.svg) · [模型检验摘要](../examples/formal/openclaw-command-lane/evidence/report.md) · [复跑入口](../skills/statechart/SKILL.md#render-retained-mermaid-files)
 
 按 OpenClaw 验收质量排，接下来优先验证以下差距。
 

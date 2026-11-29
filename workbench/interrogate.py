@@ -156,7 +156,14 @@ def _image_source(config):
     return '/app' if config['source_mode'] == 'image' else '/workspace'
 
 
-def _outcome(raw, probe, config, image, workspace, seen=None):
+def _typed_controls(plan, config):
+    if not plan or 'native_runtime' in config:
+        return set()
+    return {case['probe'] for case in plan.get('input_coverage', {}).get('cases', [])
+            if case['basis'] == 'fixed-control-argv'}
+
+
+def _outcome(raw, probe, config, image, workspace, seen=None, typed_controls=()):
     stdout = raw.get('stdout')
     if (raw.get('workspace') != str(workspace) or raw.get('image') != image
             or raw.get('command') != probe['command'] or raw.get('source_root') != _image_source(config)
@@ -178,6 +185,9 @@ def _outcome(raw, probe, config, image, workspace, seen=None):
         if workflow.docker_oom(raw) or (raw['exit_code'] != 0 and raw.get('runtime_diagnostics', {}).get('state') != {
                 'status': 'exited', 'exit_code': raw['exit_code'], 'oom_killed': False}):
             return 'inconclusive'
+        if probe['id'] in typed_controls:
+            expected = json.loads(probe['marker'][len(interrogate_examples.PREFIX):])
+            return interrogate_examples.outcome(raw, expected)
         if 'example' in probe:
             return interrogate_examples.outcome(raw, probe['example']['expected'])
         return 'matched' if raw['exit_code'] == probe['exit_code'] and probe['marker'] in stdout.splitlines() else 'mismatch'
@@ -458,6 +468,7 @@ def run(*, repo, baseline, candidate, request_sha256, intent, config, out, secon
               'request_sha256': request_sha256, 'intent': intent, 'config': config,
               'config_sha256': _config_digest(config), 'seconds_used_limit': seconds,
               'source': PSTACK_SOURCE, 'probes': {}, 'reviews': {}, 'worktree_cleanup': {}}
+    typed_controls = _typed_controls(plan, config)
     observations = {probe['id']: {} for probe in config['probes']}
     containers = set() if 'model_profile' in config or config.get('strict_evidence') else None
     worktrees = {}
@@ -467,6 +478,7 @@ def run(*, repo, baseline, candidate, request_sha256, intent, config, out, secon
         report['snapshot'] = snapshot
     native = 'native_runtime' in config
     baseline_observations = {} if native else None
+    routing_errors = []
     manifests = {}
     try:
         image = resolve_image(config['image'], remaining)
@@ -515,9 +527,14 @@ def run(*, repo, baseline, candidate, request_sha256, intent, config, out, secon
                     raise InterrogateError('OpenClaw routing source manifest or driver changed during execution')
                 if not native and not _clean(workspace, candidate, remaining):
                     raise InterrogateError('Interrogate probe changed the pinned worktree')
-                outcome = _outcome(raw, probe, config, run_image, workspace, containers)
-                if native and interrogate_openclaw.observed(raw, report['image_sources'][revision]) is None:
-                    outcome = 'inconclusive'
+                outcome = _outcome(raw, probe, config, run_image, workspace, containers, typed_controls)
+                if native:
+                    route = interrogate_openclaw.observed(raw, report['image_sources'][revision])
+                    if route is None:
+                        outcome = 'inconclusive'
+                    if side != 'baseline' and route != interrogate_openclaw.expected_route(probe):
+                        routing_errors.append({'probe': ident, 'side': side, 'actual': route,
+                                               'required': interrogate_openclaw.expected_route(probe)})
                 path = root / f'{ident}-{side}.json'
                 cli.write(path, {'schema': cli.SCHEMA, 'candidate': candidate, 'baseline': baseline,
                                  'request_sha256': request_sha256, 'probe': ident, 'side': side,
@@ -537,6 +554,10 @@ def run(*, repo, baseline, candidate, request_sha256, intent, config, out, secon
         report['findings'] = [ident for ident in repeated if ident not in generated]
         if generated:
             report['observed_example_mismatches'] = [ident for ident in repeated if ident in generated]
+
+        if routing_errors:
+            report['routing_errors'] = routing_errors
+            raise InterrogateError('candidate observations do not establish the required Slack routing behavior')
 
         cases = interrogate_examples.challenges(plan, config, observations)
         if cases:
@@ -645,6 +666,7 @@ def _validate_receipt(path, receipt, repo, baseline, candidate, request_sha256, 
     sources = _sources(repo, baseline, candidate, config)
     if set(receipt['probes']) != set(sources):
         raise InterrogateError('Interrogate probe set changed')
+    typed_controls = _typed_controls(plan, config)
     observations = {}
     containers = set() if profiled or config.get('strict_evidence') else None
     root = path.resolve().parent
@@ -671,14 +693,17 @@ def _validate_receipt(path, receipt, repo, baseline, candidate, request_sha256, 
                 raise InterrogateError('Interrogate execution identity changed')
             execution = raw['execution']
             image = config['native_runtime']['baseline_image'] if side == 'baseline' else receipt['image']
-            outcome = _outcome(execution, probe, config, image, root / f'probe-{side}', containers)
+            outcome = _outcome(execution, probe, config, image, root / f'probe-{side}', containers, typed_controls)
             if native:
                 revision = baseline if side == 'baseline' else candidate
-                if interrogate_openclaw.observed(execution, proofs[revision]) is None or retained['outcome'] != outcome:
+                route = interrogate_openclaw.observed(execution, proofs[revision])
+                if route is None or retained['outcome'] != outcome:
                     raise InterrogateError('OpenClaw routing source or outcome lacks confirmation')
                 if side == 'baseline':
                     baseline_observations[ident] = interrogate_openclaw.baseline_observation(execution, proofs[baseline], probe, outcome)
                     continue
+                if route != interrogate_openclaw.expected_route(probe):
+                    raise InterrogateError(f'{ident} ({side}) contradicts the required Slack routing behavior')
             if (outcome != 'matched' and 'example' not in probe) or retained['outcome'] != outcome:
                 raise InterrogateError('Interrogate independent observation does not clear the probe')
             observations[ident][side] = _excerpt(execution, outcome, probe, strict=containers is not None)

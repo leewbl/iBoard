@@ -100,4 +100,6 @@ python3 -m workbench.interrogate_discovery execute --plan "$DISCOVERY/plan.json"
   --sha256 "$APPROVED_PLAN_SHA" --out "$CHALLENGE_EVIDENCE"
 ```
 
-The two fixed controls check a top-level message and a genuine thread. For other declared enumerations the same `--cover-values DRIVER.FIELD` option asks reviewers to supply examples for every remaining value. Only a ready plan can run. Read the baseline and both candidate observations to establish which behaviors actually occurred. Omit the option for undirected discovery. [Measured OpenClaw runs](../../evidence/openclaw-186914-discovery.json)
+The two fixed controls check a top-level message and a genuine thread. In this driver, a top-level message must stay at the top, and each of the three thread origins must retain its parent. Those product rules apply at planning, execution and receipt replay even when reviewers agree on a different prediction.
+
+For other declared enumerations the same `--cover-values DRIVER.FIELD` option asks reviewers to supply examples for every remaining value. Only a ready plan can run. Read the baseline and both candidate observations to establish which behaviors actually occurred. Omit the option for undirected discovery. [Measured OpenClaw runs](../../evidence/openclaw-186914-discovery.json)

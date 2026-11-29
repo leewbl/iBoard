@@ -6,11 +6,13 @@ from pathlib import Path
 import re
 import time
 
-from workbench import arena, cli, interrogate, interrogate_examples, interrogate_snapshot, model_profiles, swarm
+from workbench import arena, cli, interrogate, interrogate_examples, interrogate_openclaw, interrogate_snapshot, model_profiles, swarm
 
 
 SOURCE = 'skills/interrogate/SKILL.md'
-COVERAGE_PROTOCOL = 'distinct-catalog-ids-v2'
+UNIQUE_CASES_PROTOCOL = 'distinct-catalog-ids-v2'
+COVERAGE_PROTOCOL = 'semantic-control-input-v3'
+COVERAGE_PROTOCOLS = (UNIQUE_CASES_PROTOCOL, COVERAGE_PROTOCOL)
 ERRORS = (*interrogate.ERRORS, *swarm.ERRORS)
 
 
@@ -47,7 +49,7 @@ def _prompt(intent, config, diff, excerpts, coverage=None, *, coverage_protocol=
                          'are planned inputs, not observations. Prioritize one ordinary example per missing '
                          'value until the missing values are covered. Changing only an unrelated input '
                          'does not exercise a new value. Justify each expectation from the supplied issue. ')
-            if coverage_protocol == COVERAGE_PROTOCOL:
+            if coverage_protocol in COVERAGE_PROTOCOLS:
                 directive += ('The fixed controls shown under requested_input_coverage.cases are retained '
                               'automatically. Leave cases empty unless you select another catalog ID. Each '
                               'catalog ID may occur at most once in cases. Put all new input data in examples. ')
@@ -114,10 +116,21 @@ def _approved_probes(config, choices, required, examples):
     picked = _merge(config, choices, required)
     probes = [probe for probe in config['probes'] if probe['id'] in picked]
     reserved = {entry['id'] for entry in config['probes'] + config.get('example_drivers', [])}
-    return probes + interrogate_examples.materialize(config.get('example_drivers', []), examples, reserved)
+    generated = interrogate_examples.materialize(config.get('example_drivers', []), examples, reserved)
+    if 'native_runtime' in config:
+        for probe in generated:
+            interrogate_openclaw.validate_prediction(probe)
+    return probes + generated
 
 
-def _static_value(config, driver, field, probe):
+def _unique_keys(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError('ambiguous duplicate JSON key')
+    return obj
+
+
+def _static_value(config, driver, field, probe, protocol):
     command = probe['command']
     if 'native_runtime' in config:
         # settings() pins native controls, their exact argv and the trusted driver.
@@ -128,21 +141,22 @@ def _static_value(config, driver, field, probe):
             or probe['exit_code'] != 0 or not probe['marker'].startswith(interrogate_examples.PREFIX)):
         return None
     try:
-        case = json.loads(command[-1])
-        expected = json.loads(probe['marker'][len(interrogate_examples.PREFIX):])
+        case = json.loads(command[-1], object_pairs_hook=_unique_keys)
+        expected = json.loads(probe['marker'][len(interrogate_examples.PREFIX):], object_pairs_hook=_unique_keys)
     except ValueError:
         return None
     fields = driver['inputs']
     if (not isinstance(case, dict) or case.keys() != fields.keys()
-            or interrogate_examples.canonical(case) != command[-1]
             or not all(interrogate_examples._allowed(spec, case[key]) for key, spec in fields.items())
-            or not interrogate_examples._allowed(driver['result'], expected)
+            or not interrogate_examples._allowed(driver['result'], expected)):
+        return None
+    if protocol != COVERAGE_PROTOCOL and (interrogate_examples.canonical(case) != command[-1]
             or probe['marker'] != interrogate_examples.PREFIX + interrogate_examples.canonical(expected)):
         return None
     return case[field]
 
 
-def _coverage(config, target, probes):
+def _coverage(config, target, probes, protocol=COVERAGE_PROTOCOL):
     _require(isinstance(target, str) and target.count('.') == 1,
              'select one bounded enumeration with --cover-values DRIVER.FIELD')
     driver_id, field = target.split('.')
@@ -158,7 +172,7 @@ def _coverage(config, target, probes):
             value = case['input'][field]
             basis = 'panel-example-input'
         else:
-            value = _static_value(config, driver, field, probe)
+            value = _static_value(config, driver, field, probe, protocol)
             if value is None:
                 continue
             basis = 'fixed-control-argv'
@@ -266,12 +280,12 @@ def load(plan, sha256):
              'discovery scope or frozen drivers changed')
     coverage = None
     protocol = data.get('coverage_protocol')
-    _require('coverage_protocol' not in data or (protocol == COVERAGE_PROTOCOL and 'input_coverage' in data),
+    _require('coverage_protocol' not in data or (protocol in COVERAGE_PROTOCOLS and 'input_coverage' in data),
              'unknown functional coverage protocol')
     if 'input_coverage' in data:
         _require(isinstance(data['input_coverage'], dict), 'input coverage changed')
         target = data['input_coverage'].get('target')
-        coverage = _coverage(config, target, [p for p in config['probes'] if p['id'] in data['required']])
+        coverage = _coverage(config, target, [p for p in config['probes'] if p['id'] in data['required']], protocol)
     prompt = _prompt(data['intent'], config, diff, excerpts, coverage, coverage_protocol=protocol)
     panel = {}
     _require(set(data['reviewers']) == set(interrogate._routes(config)), 'discovery panel changed')
@@ -283,7 +297,7 @@ def load(plan, sha256):
              and interrogate_examples.canonical(data.get('examples', {})) == interrogate_examples.canonical(examples),
              'selected functional checks differ from the approved panel evidence')
     if coverage is not None:
-        frozen = _coverage(config, target, probes)
+        frozen = _coverage(config, target, probes, protocol)
         _require(not frozen['missing'] and interrogate_examples.canonical(data['input_coverage'])
                  == interrogate_examples.canonical(frozen), 'coverage differs from the approved functional inputs')
     return data, {**config, 'probes': probes}

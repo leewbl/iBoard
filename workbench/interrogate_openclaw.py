@@ -25,6 +25,21 @@ def catalog():
                 'result': ['top', 'original-thread', 'current-message', 'other']}]}
 
 
+def expected_route(probe):
+    origin = probe['example']['input']['origin'] if 'example' in probe else probe['command'][-1]
+    if origin == 'top':
+        return 'top'
+    if origin in ('thread', 'transport-thread', 'reply-thread'):
+        return 'original-thread'
+    raise ValueError('unknown origin for native Slack routing')
+
+
+def validate_prediction(probe):
+    if 'example' in probe and probe['example']['expected'] != expected_route(probe):
+        raise ValueError(f"{probe['id']}: proposed route contradicts the required Slack routing behavior; "
+                         f"expected {expected_route(probe)!r} for {probe['example']['input']['origin']!r}")
+
+
 def validate(config):
     runtime = config['native_runtime']
     if (not isinstance(runtime, dict) or set(runtime) != {'kind', 'baseline_image'} or runtime['kind'] != KIND
@@ -38,6 +53,7 @@ def validate(config):
         raise ValueError('keep the two required OpenClaw controls and the built-in routing driver')
     for probe in config['probes']:
         if 'example' in probe:
+            validate_prediction(probe)
             case = probe['example']
             if probe['command'] != [*COMMAND, '--iboard-input', examples.canonical(case['input'])]:
                 raise ValueError('unexpected OpenClaw driver command')
