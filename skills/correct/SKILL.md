@@ -29,10 +29,20 @@ python3 -m workbench.correct audit --plan "$PLAN" --sha256 "$PLAN_SHA" \
 
 Run the same probe on each historical parent, its repair, and the selected current commit. The runner uses fresh Git archives and read-only offline Docker. Audit checks the selected source, probe bytes, runtime receipts and container identities. Present the evidence, the chosen enforcement level, and why a stronger level was inapplicable.
 
-## iBoard rule table
+## Register and enforce the correction
 
-| Rule | Enforcement | Historical evidence |
-| --- | --- | --- |
-| OpenClaw delivery requires current, registered runtime proof of every applicable behavior, with an independent container for each role. | `workbench.verify_openclaw.require` owns the invariant. All journeys check container identities and the exact review. The browser session journey checks process replacement and authenticated readback. | `2743df6` fixes unregistered receipts. `1567cd1` adds actual Gateway replacement. [The committed probe](openclaw-proof-probe.py) checks those cases and the reuse of one container under different workspace names. Run `python3 -m unittest discover -s tests -p test_verify_openclaw_gate.py -v` to exercise the current gate. |
+After a successful audit, record the rule in the target project's root `AGENTS.md` and commit that file. Registration checks the proof against the current project HEAD. Each row carries the frozen manifest, probe revision, probe digest and historical report digest. Keep the original run directory if the original observations will be audited later.
 
-If a retained run predates container identity metadata, execute the required journey again before delivery. An inferred identity or a workspace name cannot establish a second execution.
+```sh
+python3 -m workbench.correct record --repo "$REPO" --plan "$PLAN" --sha256 "$PLAN_SHA" \
+  --report "$OUT/result.json" --report-sha256 "$REPORT_SHA"
+python3 -m workbench.correct check-rules --repo "$REPO"
+python3 -m workbench.correct check-guard --repo "$REPO" --rule-id "$RULE" \
+  --rules-revision "$APPROVED_BASE_SHA" --out "$FRESH_OUTPUT"
+```
+
+`check-rules` checks table integrity and Git history. `check-guard` executes the registered probe on historical sources and the new candidate HEAD. Use a fresh output directory outside the repository and provide the pinned image locally. Use this same replay command locally and in CI where configured. For a proposed change, take the approved rules revision and the runner from a trusted base. This keeps an edit to the candidate's instructions from silently removing the rule.
+
+For an updated rule, rerun the proof and pass the existing row digest from `check-rules` to `record --previous-sha256`. To retire a rule, record the reason why its failure is now impossible and the committed project path that demonstrates the change with `retire --repo ... --rule-id ... --previous-sha256 ... --reason ... --revision ... --evidence-path ...`. A reviewer must judge whether the cited change justifies retirement.
+
+See [iBoard’s project rules](../../AGENTS.md) for the OpenClaw delivery gate. Re-run any journey whose old receipt lacks a container identity before delivery.

@@ -30,6 +30,8 @@ class HistoryCorrectionTests(unittest.TestCase):
                                        'observation': f'Accepted an obsolete {case} route.'})
         self.current = self.commit('all-guarded')
         self.calls = []
+        self.bad_values = {}
+        self.misses = lambda folder, case: (folder / 'routes.txt').read_text() == self.bad_values.get(case, f'missed-{case}')
 
     def commit(self, body):
         (self.repo / 'routes.txt').write_text(body)
@@ -48,7 +50,7 @@ class HistoryCorrectionTests(unittest.TestCase):
         self.assertFalse((folder / '.git').exists())
         self.calls.append(folder)
         case = command[-1]
-        missed = (folder / 'routes.txt').read_text() == f'missed-{case}'
+        missed = self.misses(folder, case)
         code = 7 if missed else 0
         marker = f'GUARD_{"MISSED" if missed else "HOLDS"} {case}\n'
         return {'image': image, 'workspace': str(folder), 'source_root': '/workspace', 'command': command,
@@ -83,6 +85,113 @@ class HistoryCorrectionTests(unittest.TestCase):
         self.assertNotIn('observation', result['runs'][0])
         with self.assertRaisesRegex(ValueError, 'complete correction'):
             correct.audit(self.root / 'plan.json', result['plan_sha256'], result['report'], result['sha256'])
+
+    def same_guard_cases(self, first, second):
+        self.spec['cases'] = [
+            {'id': name, 'bad': bad, 'fix': fix, 'paths': ['routes.txt'], 'observation': 'The obsolete route still works.'}
+            for name, (bad, fix) in zip(('first', 'second'), (first, second))]
+        self.bad_values = {'first': 'broken', 'second': 'broken'}
+
+    def sibling_repairs(self, *, inherited):
+        fork = self.commit('broken' if inherited else 'healthy')
+        if inherited:
+            first_bad = fork
+        else:
+            first_bad = self.commit('broken')
+        first_fix = self.commit('fixed')
+        cli.git(self.repo, 'checkout', '-qb', 'second-history', fork)
+        (self.repo / 'unrelated.txt').write_text('sibling only')
+        cli.git(self.repo, 'add', 'unrelated.txt')
+        cli.git(self.repo, 'commit', '-qm', 'independent branch metadata')
+        second_bad = cli.sha(self.repo, 'HEAD') if inherited else self.commit('broken')
+        cli.git(self.repo, 'cherry-pick', first_fix)
+        second_fix = cli.sha(self.repo, 'HEAD')
+        self.assertNotEqual(first_fix, second_fix)
+        self.current = second_fix
+        self.same_guard_cases((first_bad, first_fix), (second_bad, second_fix))
+        return fork
+
+    def test_cherry_pick_from_one_inherited_mistake_is_not_recurrence(self):
+        self.sibling_repairs(inherited=True)
+        result = correct.run(**self.freeze(), out=self.root / 'proof', sandbox=self.sandbox)
+        self.assertEqual(result['status'], 'blocked')
+        self.assertTrue(any(row['role'] == 'fork-control' for row in result['runs']))
+        raw = cli.read(Path(result['report']).parent / result['runs'][-1]['file'])
+        self.assertEqual((result['runs'][-1]['role'], raw['execution']['exit_code']), ('peer-control', 0))
+        self.assertIn('sibling repair also resolved', result['error'])
+
+    def test_separate_branch_introductions_with_same_patch_can_count(self):
+        fork = self.sibling_repairs(inherited=False)
+        plan = self.freeze()
+        result = correct.run(**plan, out=self.root / 'proof', sandbox=self.sandbox)
+        self.assertEqual(result['status'], 'proved', result)
+        controls = [cli.read(Path(result['report']).parent / row['file'])
+                    for row in result['runs'] if row['role'] == 'fork-control']
+        self.assertEqual([(row['case'], row['commit']) for row in controls], [('first', fork), ('second', fork)])
+        proof = correct.audit(**plan, report=result['report'], report_sha256=result['sha256'])
+        self.assertEqual(proof['runs'], 8)
+
+    def split_path_repairs(self):
+        (self.repo / 'settings.txt').write_text('broken')
+        fork = self.commit('broken')
+        first_fix = self.commit('fixed')
+        cli.git(self.repo, 'checkout', '-qb', 'other-route', fork)
+        (self.repo / 'settings.txt').write_text('fixed')
+        cli.git(self.repo, 'add', 'settings.txt')
+        cli.git(self.repo, 'commit', '-qm', 'Repair configuration')
+        second_fix = cli.sha(self.repo, 'HEAD')
+        cli.git(self.repo, 'checkout', '-q', 'main')
+        cli.git(self.repo, 'merge', '--no-ff', '-m', 'Integrate both repairs', 'other-route')
+        self.current = cli.sha(self.repo, 'HEAD')
+        self.same_guard_cases((fork, first_fix), (fork, second_fix))
+        self.spec['scope'].append('settings.txt')
+        self.spec['cases'][1]['paths'] = ['settings.txt']
+
+    def test_inherited_distinct_cases_have_independent_peer_controls(self):
+        self.split_path_repairs()
+        case_paths = {'first': 'routes.txt', 'second': 'settings.txt'}
+        self.misses = lambda folder, case: (folder / case_paths[case]).read_text() == 'broken'
+        plan = self.freeze()
+        result = correct.run(**plan, out=self.root / 'proof', sandbox=self.sandbox)
+        self.assertEqual(result['status'], 'proved', result)
+        self.assertEqual(sum(row['role'] == 'peer-control' for row in result['runs']), 2)
+        proof = correct.audit(**plan, report=result['report'], report_sha256=result['sha256'])
+        self.assertEqual(proof['runs'], 10)
+
+    def test_alternative_fixes_in_different_files_do_not_inflate_one_inherited_case(self):
+        self.split_path_repairs()
+        self.misses = lambda folder, case: all((folder / path).read_text() == 'broken'
+                                                for path in self.spec['scope'])
+        result = correct.run(**self.freeze(), out=self.root / 'proof', sandbox=self.sandbox)
+        self.assertEqual(result['status'], 'blocked', result)
+        self.assertIn('sibling repair also resolved', result['error'])
+
+    def test_same_patch_after_reintroduction_is_a_second_occurrence(self):
+        first_bad = self.commit('broken')
+        first_fix = self.commit('fixed')
+        cli.git(self.repo, 'revert', '--no-edit', first_fix)
+        second_bad = cli.sha(self.repo, 'HEAD')
+        cli.git(self.repo, 'cherry-pick', first_fix)
+        self.current = cli.sha(self.repo, 'HEAD')
+        self.same_guard_cases((first_bad, first_fix), (second_bad, self.current))
+        self.spec['cases'].reverse()
+        result = correct.run(**self.freeze(), out=self.root / 'proof', sandbox=self.sandbox)
+        self.assertEqual(result['status'], 'proved', result)
+        self.assertEqual(len(result['runs']), 6)
+
+    def test_previous_repair_may_be_the_bad_parent_for_a_separate_case(self):
+        first, second = self.spec['cases']
+        second['bad'] = first['fix']
+        second['fix'] = cli.sha(self.repo, 'HEAD~2')
+        self.bad_values['right'] = 'guarded-left'
+        result = correct.run(**self.freeze(), out=self.root / 'proof', sandbox=self.sandbox)
+        self.assertEqual(result['status'], 'proved', result)
+        self.assertEqual(len(result['runs']), 6)
+
+    def test_later_repair_cannot_count_as_history_for_an_earlier_candidate(self):
+        self.current = self.spec['cases'][0]['fix']
+        with self.assertRaisesRegex(ValueError, 'after the selected'):
+            self.freeze()
 
     def test_rejects_one_occurrence_and_invalid_repair_chain(self):
         cases = self.spec['cases']
