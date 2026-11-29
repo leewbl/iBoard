@@ -10,6 +10,7 @@ from workbench import arena, cli, interrogate, interrogate_examples, interrogate
 
 
 SOURCE = 'skills/interrogate/SKILL.md'
+COVERAGE_PROTOCOL = 'distinct-catalog-ids-v2'
 ERRORS = (*interrogate.ERRORS, *swarm.ERRORS)
 
 
@@ -32,15 +33,26 @@ def _source(repo, baseline, candidate, scope):
     return diff, excerpts
 
 
-def _prompt(intent, config, diff, excerpts):
+def _prompt(intent, config, diff, excerpts, coverage=None, *, coverage_protocol=None):
     packet = {'intent': intent, 'change': diff, 'changed_lines': excerpts,
               'catalog': [{'id': row['id'], 'behavior': row['intent']} for row in config['probes']]}
     if 'example_drivers' in config:
         packet['issue_lines'] = interrogate_examples.issue_lines(intent)
         packet['drivers'] = [{key: driver[key] for key in ('id', 'intent', 'inputs', 'result')}
                              for driver in config['example_drivers']]
+        directive = ''
+        if coverage is not None:
+            packet['requested_input_coverage'] = coverage
+            directive = ('The requested_input_coverage lists the required finite input domain. Its controls '
+                         'are planned inputs, not observations. Prioritize one ordinary example per missing '
+                         'value until the missing values are covered. Changing only an unrelated input '
+                         'does not exercise a new value. Justify each expectation from the supplied issue. ')
+            if coverage_protocol == COVERAGE_PROTOCOL:
+                directive += ('The fixed controls shown under requested_input_coverage.cases are retained '
+                              'automatically. Leave cases empty unless you select another catalog ID. Each '
+                              'catalog ID may occur at most once in cases. Put all new input data in examples. ')
         return ('Review this change for ordinary product behavior: defaults, boundaries, compatibility or '
-                'repeated actions. Choose relevant catalog cases. You may also propose up to two new '
+                'repeated actions. Choose relevant catalog cases. ' + directive + 'You may also propose up to two new '
                 'input/output examples for the named deterministic functional drivers. Choose input and '
                 'expected values only within the declared domains. Cite the changed line and the original '
                 'requirement line that justifies the expectation; explain how it follows. If no original '
@@ -61,14 +73,18 @@ def _prompt(intent, config, diff, excerpts):
     )
 
 
-def _selection(answer, allowed, excerpts):
-    _require(set(answer) == {'cases'} and isinstance(answer['cases'], list) and len(answer['cases']) <= len(allowed),
-             'each discovery reply must select only approved functional probe IDs')
+def _selection(answer, allowed, excerpts, role):
+    _require(set(answer) == {'cases'} and isinstance(answer['cases'], list),
+             f'{role}: supply an array of approved catalog cases')
     rows = {}
     for row in answer['cases']:
-        _require(set(row) == {'id', 'line', 'reason'} and row['id'] in allowed and row['id'] not in rows
-                 and isinstance(row['line'], str) and row['line'] in excerpts,
-                 'a proposal refers to an unknown probe or an unverified changed line')
+        _require(isinstance(row, dict) and set(row) == {'id', 'line', 'reason'},
+                 f'{role}: each catalog selection needs exactly id, line and reason')
+        ident = row['id']
+        _require(isinstance(ident, str) and ident in allowed, f'{role}: unknown catalog probe ID {str(ident)[:64]!r}')
+        _require(ident not in rows, f'{role}: duplicate catalog probe ID {ident!r} in cases')
+        _require(isinstance(row['line'], str) and row['line'] in excerpts,
+                 f"{role}: unverified changed line {str(row['line'])[:64]!r} for catalog probe {ident!r}")
         arena._bounded(row['reason'], 900, 'functional selection reason')
         rows[row['id']] = {'reason': row['reason'], 'line': row['line'], 'quote': excerpts[row['line']]}
     return rows
@@ -90,7 +106,7 @@ def _panel_selections(panel, config, ids, excerpts, intent, prompt):
                                                            interrogate_examples.issue_lines(intent))
                               for item in answer['examples']]
             answer = {'cases': answer['cases']}
-        choices[role] = _selection(answer, ids, excerpts)
+        choices[role] = _selection(answer, ids, excerpts, role)
     return choices, examples
 
 
@@ -101,8 +117,59 @@ def _approved_probes(config, choices, required, examples):
     return probes + interrogate_examples.materialize(config.get('example_drivers', []), examples, reserved)
 
 
+def _static_value(config, driver, field, probe):
+    command = probe['command']
+    if 'native_runtime' in config:
+        # settings() pins native controls, their exact argv and the trusted driver.
+        if driver['id'] == 'slack-route' and field == 'origin':
+            return command[-1]
+        return None
+    if (command[:-2] != driver['command'] or command[-2] != '--iboard-input'
+            or probe['exit_code'] != 0 or not probe['marker'].startswith(interrogate_examples.PREFIX)):
+        return None
+    try:
+        case = json.loads(command[-1])
+        expected = json.loads(probe['marker'][len(interrogate_examples.PREFIX):])
+    except ValueError:
+        return None
+    fields = driver['inputs']
+    if (not isinstance(case, dict) or case.keys() != fields.keys()
+            or interrogate_examples.canonical(case) != command[-1]
+            or not all(interrogate_examples._allowed(spec, case[key]) for key, spec in fields.items())
+            or not interrogate_examples._allowed(driver['result'], expected)
+            or probe['marker'] != interrogate_examples.PREFIX + interrogate_examples.canonical(expected)):
+        return None
+    return case[field]
+
+
+def _coverage(config, target, probes):
+    _require(isinstance(target, str) and target.count('.') == 1,
+             'select one bounded enumeration with --cover-values DRIVER.FIELD')
+    driver_id, field = target.split('.')
+    driver = next((item for item in config.get('example_drivers', []) if item['id'] == driver_id), None)
+    domain = driver['inputs'].get(field) if driver else None
+    _require(isinstance(domain, list), 'coverage needs a declared finite enumeration on an approved driver')
+    cases = []
+    for probe in probes:
+        case = probe.get('example')
+        if case:
+            if case['driver'] != driver_id:
+                continue
+            value = case['input'][field]
+            basis = 'panel-example-input'
+        else:
+            value = _static_value(config, driver, field, probe)
+            if value is None:
+                continue
+            basis = 'fixed-control-argv'
+        cases.append({'probe': probe['id'], 'basis': basis, 'value': value})
+    covered = [v for v in domain if any(row['value'] == v for row in cases)]
+    return {'target': target, 'domain': domain, 'cases': cases, 'covered': covered,
+            'missing': [v for v in domain if v not in covered], 'evidence': 'planned-inputs-only'}
+
+
 def propose(*, repo, baseline, candidate, intent, catalog, scope, out, required=(),
-            invoke=model_profiles.read_only, snapshot=None):
+            invoke=model_profiles.read_only, snapshot=None, cover_values=None):
     root = Path(out).expanduser().resolve()
     repo = Path(repo).expanduser().resolve(strict=True)
     _require(not root.is_relative_to(repo), 'retain discovery evidence outside the inspected repository')
@@ -115,6 +182,9 @@ def propose(*, repo, baseline, candidate, intent, catalog, scope, out, required=
     _require(all('example' not in probe for probe in config['probes']), 'catalog probes must be declared checks')
     ids = {item['id'] for item in config['probes']}
     _require(len(required) == len(set(required)) and set(required) <= ids, 'unknown or duplicate required check')
+    if 'native_runtime' in config:
+        _require(snapshot is None, 'native OpenClaw routing needs committed product images')
+        required = [*required, *(probe['id'] for probe in config['probes'] if probe['id'] not in required)]
     if snapshot is not None:
         captured = interrogate_snapshot.load(snapshot, repo=repo, baseline=baseline, candidate=candidate)
         if scope is None:
@@ -123,7 +193,9 @@ def propose(*, repo, baseline, candidate, intent, catalog, scope, out, required=
     _require(scope is not None, 'select a discovery scope with --file or --snapshot')
     diff, excerpts = _source(repo, baseline, candidate, scope)
     drivers = interrogate._sources(repo, baseline, candidate, config, include_drivers=True)
-    prompt = _prompt(intent, config, diff, excerpts)
+    coverage = (_coverage(config, cover_values, [p for p in config['probes'] if p['id'] in required])
+                if cover_values is not None else None)
+    prompt = _prompt(intent, config, diff, excerpts, coverage, coverage_protocol=COVERAGE_PROTOCOL)
     arena._bounded(prompt, 85_000, 'functional discovery prompt')
     root.mkdir(parents=True, mode=0o700, exist_ok=False)
     deadline = time.monotonic() + config['seconds']
@@ -139,6 +211,9 @@ def propose(*, repo, baseline, candidate, intent, catalog, scope, out, required=
             'required': list(required), 'change_sha256': interrogate._hash(diff),
             'drivers': {name: row['sha256'] for name, row in drivers.items()},
             'reviewers': {}, 'selected': []}
+    if coverage is not None:
+        plan['input_coverage'] = coverage
+        plan['coverage_protocol'] = COVERAGE_PROTOCOL
     if snapshot is not None:
         plan['snapshot'] = snapshot
     try:
@@ -150,8 +225,13 @@ def propose(*, repo, baseline, candidate, intent, catalog, scope, out, required=
         choices, examples = _panel_selections(panel, config, ids, excerpts, intent, prompt)
         if examples:
             plan['examples'] = examples
-        picked = [probe['id'] for probe in _approved_probes(config, choices, required, examples)]
+        probes = _approved_probes(config, choices, required, examples)
+        picked = [probe['id'] for probe in probes]
         plan.update(selected=picked, proposals=choices, status='ready' if picked else 'needs-probe')
+        if coverage is not None:
+            plan['input_coverage'] = _coverage(config, cover_values, probes)
+            if plan['input_coverage']['missing']:
+                plan.update(status='needs-probe', reason='Selected cases leave required input values uncovered.')
     except ERRORS as error:
         plan['reason'] = str(error)[:900]
     output = root / 'plan.json'
@@ -173,6 +253,8 @@ def load(plan, sha256):
     ids = {item['id'] for item in config['probes']}
     _require(len(data['required']) == len(set(data['required'])) and set(data['required']) <= ids,
              'required probe list changed')
+    if 'native_runtime' in config:
+        _require('snapshot' not in data and set(data['required']) == ids, 'native OpenClaw controls must remain required')
     repo, base, head = data['repo'], data['baseline'], data['candidate']
     if 'snapshot' in data:
         interrogate_snapshot.load(data['snapshot'], repo=repo, baseline=base, candidate=head)
@@ -182,7 +264,15 @@ def load(plan, sha256):
     _require(interrogate._hash(diff) == data['change_sha256']
              and data['drivers'] == {name: row['sha256'] for name, row in drivers.items()},
              'discovery scope or frozen drivers changed')
-    prompt = _prompt(data['intent'], config, diff, excerpts)
+    coverage = None
+    protocol = data.get('coverage_protocol')
+    _require('coverage_protocol' not in data or (protocol == COVERAGE_PROTOCOL and 'input_coverage' in data),
+             'unknown functional coverage protocol')
+    if 'input_coverage' in data:
+        _require(isinstance(data['input_coverage'], dict), 'input coverage changed')
+        target = data['input_coverage'].get('target')
+        coverage = _coverage(config, target, [p for p in config['probes'] if p['id'] in data['required']])
+    prompt = _prompt(data['intent'], config, diff, excerpts, coverage, coverage_protocol=protocol)
     panel = {}
     _require(set(data['reviewers']) == set(interrogate._routes(config)), 'discovery panel changed')
     for role, reference in data['reviewers'].items():
@@ -192,6 +282,10 @@ def load(plan, sha256):
     _require(probes and data['selected'] == [probe['id'] for probe in probes] and data['proposals'] == choices
              and interrogate_examples.canonical(data.get('examples', {})) == interrogate_examples.canonical(examples),
              'selected functional checks differ from the approved panel evidence')
+    if coverage is not None:
+        frozen = _coverage(config, target, probes)
+        _require(not frozen['missing'] and interrogate_examples.canonical(data['input_coverage'])
+                 == interrogate_examples.canonical(frozen), 'coverage differs from the approved functional inputs')
     return data, {**config, 'probes': probes}
 
 
@@ -212,6 +306,8 @@ def main(argv=None):
     interrogate_snapshot.candidate_options(first)
     first.add_argument('--file', dest='scope', action='append')
     first.add_argument('--required', action='append', default=[])
+    first.add_argument('--cover-values', metavar='DRIVER.FIELD',
+                       help='Require selected cases to exercise every value of this finite input enumeration.')
     second = sub.add_parser('execute')
     for key in ('plan', 'sha256', 'out'):
         second.add_argument('--' + key, required=True)

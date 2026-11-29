@@ -3,8 +3,9 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from workbench import cli, interrogate, interrogate_discovery, interrogate_examples, interrogate_snapshot, model_profiles
+from workbench import cli, interrogate, interrogate_discovery, interrogate_examples, interrogate_openclaw, interrogate_snapshot, model_profiles
 
 
 class InterrogateTests(unittest.TestCase):
@@ -96,6 +97,158 @@ class InterrogateTests(unittest.TestCase):
     def _profile_reply(route, answer):
         return {'answer': answer, 'requested_effort': route['effort'],
                 'observed_model': route['model'] if route['provider'] == 'glm' else None}
+
+    def test_native_slack_routes_bind_both_commits_and_replay_the_baseline(self):
+        self._profile()
+        path = self.repo / interrogate_openclaw.PRODUCT_PATH
+        path.parent.mkdir(parents=True)
+        path.write_text('old source')
+        cli.git(self.repo, 'add', '.')
+        cli.git(self.repo, 'commit', '-qm', 'old product')
+        base = cli.sha(self.repo, 'HEAD')
+        path.write_text('new source')
+        cli.git(self.repo, 'commit', '-qam', 'updated product')
+        head = cli.sha(self.repo, 'HEAD')
+        old_image = 'sha256:' + 'b' * 64
+        config = {**self.config, **interrogate_openclaw.catalog(), 'image': self.image, 'source_mode': 'image',
+                  'native_runtime': {'kind': 'openclaw-slack-threading', 'baseline_image': old_image}}
+        catalog = self.directory / 'catalog.json'
+        cli.write(catalog, {"schema": 1, **config})
+        plan = interrogate_discovery.propose(repo=self.repo, baseline=base, candidate=head, intent=self.intent,
+            catalog=catalog, scope=[interrogate_openclaw.PRODUCT_PATH], out=self.directory/'select',
+            invoke=lambda role, *_: self._profile_reply(role, {'cases': [], 'examples': []}))
+        self.assertEqual(plan['required'], ['top-control', 'thread-control'])
+        prompts = []
+
+        def judge(role, prompt, _):
+            prompts.append(prompt)
+            return self._profile_reply(role, {'summary': 'Both observed routes match the requirement.', 'verdict': 'clear',
+                'checks': [{'id': ident, 'verdict': 'clear', 'reason': 'The isolated observations match.',
+                            'observations': ['a', 'b']} for ident in plan['required']]})
+
+        def drive(workspace, image, command, timeout, **kwargs):
+            self.calls.append((image, command[-1]))
+            raw = (workspace / 'tree.bin').read_bytes()
+            digest = hashlib.sha256(raw).hexdigest()
+            value = 'original-thread' if command[-1] == 'thread' else ('current-message' if image == old_image else 'top')
+            tracked = raw.count(b'\0')
+            stdout = f'IBOARD_TREE {digest} {tracked}\nIBOARD_RESULT {json.dumps(value)}\n'
+            return {'workspace': str(workspace), 'image': image, 'command': command, 'stdout': stdout,
+                'stdout_sha256': hashlib.sha256(stdout.encode()).hexdigest(), 'stderr': '', 'stderr_sha256': interrogate._hash(''),
+                'timed_out': False, 'stdout_truncated': False, 'stderr_truncated': False, 'create_exit_code': 0,
+                'container_created': True, 'cleanup_confirmed': True, 'exit_code': 0, 'create_stdout': f'{len(self.calls):064x}', **kwargs}
+
+        report = interrogate_discovery.execute(plan['plan'], plan['sha256'], self.out, run=lambda **kw:
+            interrogate.run(**kw, resolve_image=lambda name, remaining: name, sandbox=drive, profile_invoke=judge))
+        self.assertEqual(report['status'], 'clear', report.get('reason'))
+        self.assertEqual(self.calls, [(image, case) for image in (old_image, self.image, self.image) for case in ('top', 'thread')])
+        self.assertTrue(all('"baseline_observations"' in prompt for prompt in prompts))
+        validate = lambda: interrogate.validate_receipt(self.out/'result.json', report, repo=self.repo, baseline=base,
+                                                       candidate=head, request_sha256=self.digest)
+        self.assertEqual(validate()['status'], 'clear')
+        report['image_sources'][head]['files'] += 1
+        with self.assertRaisesRegex(ValueError, 'source or baseline'):
+            validate()
+        report['image_sources'][head]['files'] -= 1
+        raw = self.out / 'top-control-baseline.json'
+        raw.write_bytes(raw.read_bytes() + b' ')
+        with self.assertRaisesRegex(ValueError, 'digest'):
+            validate()
+
+    def test_enum_coverage_requires_missing_values_and_replays_panel_and_control_argv(self):
+        self._profile()
+        self.config['example_drivers'] = [{
+            'id': 'sample', 'command': ['node', '/workspace/check.mjs'], 'intent': 'Observe the named state.',
+            'inputs': {'mode': ['default', 'restored', 'new'], 'step': {'min': 0, 'max': 4}}, 'result': [True, False]}]
+        self.config['probes'][0].update(command=['node', '/workspace/check.mjs', '--iboard-input',
+                                                 '{"mode":"default","step":0}'], marker='IBOARD_RESULT true')
+        catalog = self.directory / 'catalog.json'
+        cli.write(catalog, {'schema': 1, **self.config})
+        target = 'sample.mode'
+
+        def propose(out, modes, requested=target, cases=(), legacy=False):
+            def reply(route, prompt, _):
+                self.assertEqual('Put all new input data in examples' in prompt, not legacy)
+                packet = json.loads(prompt.split('\n', 1)[1])
+                self.assertEqual(packet['requested_input_coverage']['covered'], ['default'])
+                self.assertEqual(packet['requested_input_coverage']['missing'], ['restored', 'new'])
+                source = {'driver': 'sample', 'expected': True, 'line': 'L2', 'issue_line': 'I1',
+                          'reason': 'The state should be active on initialization.'}
+                rows = [{**source, 'input': {'mode': mode, 'step': i+1}} for i, mode in enumerate(modes)]
+                return self._profile_reply(route, {'cases': list(cases), 'examples': rows})
+            return interrogate_discovery.propose(repo=self.repo, baseline=self.baseline, candidate=self.candidate,
+                intent=self.intent, catalog=catalog, scope=['state.mjs'], out=self.directory/out,
+                required=['init'], cover_values=requested, invoke=reply)
+
+        incomplete = propose('incomplete', ['default', 'restored'])
+        self.assertEqual(incomplete['status'], 'needs-probe')
+        self.assertEqual(incomplete['input_coverage']['missing'], ['new'])
+        with self.assertRaisesRegex(ValueError, 'completed functional discovery'):
+            interrogate_discovery.execute(incomplete['plan'], incomplete['sha256'], self.out)
+        with self.assertRaisesRegex(ValueError, 'finite enumeration'):
+            propose('invalid', [], 'sample.step')
+
+        valid = {'id': 'init', 'line': 'L2', 'reason': 'Observe initialization.'}
+        for label, cases, message in [
+            ('duplicate', [valid, valid], "duplicate catalog probe ID 'init'"),
+            ('unknown', [{**valid, 'id': 'other'}], "unknown catalog probe ID 'other'"),
+            ('bad-line', [{**valid, 'line': 'L99'}], "unverified changed line 'L99'")]:
+            with self.subTest(label=label):
+                failed = propose(label, ['restored', 'new'], cases=cases)
+                self.assertEqual(failed['status'], 'inconclusive')
+                self.assertIn(message, failed['reason'])
+                with self.assertRaisesRegex(ValueError, 'completed functional discovery'):
+                    interrogate_discovery.execute(failed['plan'], failed['sha256'], self.out)
+                self.assertFalse(self.out.exists())
+
+        # Simulate retained v1 reviewer receipts (no protocol field). Replay the original prompt exactly.
+        prompt_builder = interrogate_discovery._prompt
+        with patch.object(interrogate_discovery, '_prompt', side_effect=lambda *args, **kw: prompt_builder(*args)):
+            old = propose('legacy', ['restored', 'new'], legacy=True)
+        legacy_path = Path(old['plan'])
+        legacy_data = json.loads(legacy_path.read_text())
+        del legacy_data['coverage_protocol']
+        cli.write(legacy_path, legacy_data)
+        self.assertEqual(interrogate_discovery.load(legacy_path, cli.digest(legacy_path))[0]['status'], 'ready')
+
+        ready = propose('ready', ['restored', 'new'])
+        data, config = interrogate_discovery.load(ready['plan'], ready['sha256'])
+        self.assertEqual(data['status'], 'ready')
+        self.assertEqual(data['coverage_protocol'], interrogate_discovery.COVERAGE_PROTOCOL)
+        coverage = data['input_coverage']
+        self.assertEqual(coverage['missing'], [])
+        self.assertEqual(coverage['evidence'], 'planned-inputs-only')
+        self.assertEqual([row['probe'] for row in coverage['cases']], [p['id'] for p in config['probes']])
+        self.assertEqual([row['basis'] for row in coverage['cases']],
+                         ['fixed-control-argv', 'panel-example-input', 'panel-example-input'])
+        coverage['cases'][1]['value'] = 'default'
+        path = Path(ready['plan'])
+        cli.write(path, data)
+        with self.assertRaisesRegex(ValueError, 'coverage differs'):
+            interrogate_discovery.execute(path, cli.digest(path), self.out)
+        del data['input_coverage']
+        cli.write(path, data)
+        with self.assertRaises(ValueError):
+            interrogate_discovery.execute(path, cli.digest(path), self.out)
+
+    def test_native_enum_coverage_counts_only_genuine_control_origins(self):
+        config = {**interrogate_openclaw.catalog(), 'native_runtime': {'kind': interrogate_openclaw.KIND}}
+        coverage = interrogate_discovery._coverage(config, 'slack-route.origin', config['probes'])
+        self.assertEqual(coverage['covered'], ['top', 'thread'])
+        self.assertEqual(coverage['missing'], ['transport-thread', 'reply-thread'])
+
+    def test_slack_tree_attestation_and_historical_symptom_cannot_be_substituted(self):
+        proof = {'manifest_sha256': 'a' * 64, 'files': 3}
+        marker = 'IBOARD_TREE ' + proof['manifest_sha256'] + ' 3'
+        result = 'IBOARD_RESULT "top"'
+        raw = {'exit_code': 0, 'stdout': marker + '\n' + result + '\n'}
+        self.assertEqual(interrogate_openclaw.observed(raw, proof), 'top')
+        with self.assertRaisesRegex(ValueError, 'original Slack routing symptom'):
+            interrogate_openclaw.baseline_observation(raw, proof, {'id': 'top-control'}, 'matched')
+        for bad in [result, marker + '0\n' + result, marker + '\n' + marker + '\n' + result,
+                    marker + '\n' + result + '\n' + result, marker + '\nIBOARD_RESULT true']:
+            with self.subTest(stdout=bad):
+                self.assertIsNone(interrogate_openclaw.observed({**raw, 'stdout': bad}, proof))
 
     def test_checks_candidate_in_two_detached_worktrees_and_replays_receipt(self):
         root_ref = cli.git(self.repo, 'symbolic-ref', 'HEAD')

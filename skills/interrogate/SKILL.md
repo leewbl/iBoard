@@ -85,3 +85,19 @@ The driver accepts `--iboard-input` followed by a JSON object. It calls the prod
 Use the same `propose` and `execute` commands above. Each proposed input cites a changed line and a line of the original request. Keep existing mandatory checks with `--required`. Inspect the selected input, the reviewer's prediction and the cited requirement before executing the exact plan. All selected cases run on the same candidate in two clean worktrees with separate disconnected containers.
 
 A repeated difference from a reviewer's prediction goes back to the panel. Read `example_dispositions` alongside both raw runs. A `confirmed-finding` means the reviewers agreed that the observed result violates the cited requirement. A `dismissed` prediction records why the actual result satisfies the request and may clear only when the mandatory checks and independent review also pass. Disagreement, missing evidence and inconclusive runs withhold approval. The proposal receipts identify who suggested each example. Cases share an ID when they use the same driver and input; separate inputs may still reach the same underlying defect.
+
+### Verify OpenClaw Slack routing
+
+For the historical `replyToMode=off` regression, prepare immutable local images of the baseline and candidate with the product at `/app`. The driver checks the tracked Git files against each image before invoking the Slack routing function. It records the chosen reply target. Slack transport and receipt by a live client require separate evidence.
+
+```sh
+python3 -m workbench.interrogate_openclaw --baseline-image "$BASE_IMAGE_ID" \
+  --candidate-image "$HEAD_IMAGE_ID" --profile "$PROFILE" --profile-sha256 "$PROFILE_SHA" > "$CATALOG"
+python3 -m workbench.interrogate_discovery propose --repo "$TARGET_REPO" --baseline "$BASELINE" \
+  --candidate "$CANDIDATE" --issue-file "$REQUEST" --catalog "$CATALOG" \
+  --file extensions/slack/src/threading-tool-context.ts --cover-values slack-route.origin --out "$DISCOVERY"
+python3 -m workbench.interrogate_discovery execute --plan "$DISCOVERY/plan.json" \
+  --sha256 "$APPROVED_PLAN_SHA" --out "$CHALLENGE_EVIDENCE"
+```
+
+The two fixed controls check a top-level message and a genuine thread. For other declared enumerations the same `--cover-values DRIVER.FIELD` option asks reviewers to supply examples for every remaining value. Only a ready plan can run. Read the baseline and both candidate observations to establish which behaviors actually occurred. Omit the option for undirected discovery. [Measured OpenClaw runs](../../evidence/openclaw-186914-discovery.json)
