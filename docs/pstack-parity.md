@@ -118,6 +118,8 @@ Benny 分流试验使用模拟 Slack 消息和一次真实 Claude Code／GLM 调
 
 Claude Code 执行时会为该次运行保留可见回复、工具调用名称和结果状态，也保留直接 GLM 评审的回执。用 `workbench.decision_review` 选择一轮运行和可用的 OpenAI 模型，逐条对照决策、回执和哈希绑定的报告。受限的 Codex CLI 会话只接收该轮的材料。结果必须引用实际证据，运行或报告在审查期间发生变化则放弃本轮结论。已导入的外部会话单独注明来源。跨供应商复核由技能显式发起，OpenClaw 发布门禁仍使用其独立的断网验收。
 
+截图证据需要显式选择行号。用 `--inspect-image-row` 提交对应 PNG，用 `--markdown` 查看证据不足的决定、遗漏及截断记录。一次[截图对照实验](../evidence/pstack-decision-screenshots.json)给同一项“页面显示 Saved”判断提供了成功、失败及空白三种画面。交换前两张图片后，独立模型也交换了判断。三次调用共用时 35.025 秒。该实验使用[浏览器样例](../examples/decision-screenshots/fixture.py)和预先编写的操作记录，验证的是画面判断，数据持久化仍需重启读回或其他运行证据。
+
 使用 [`workbench.pr_watch`](../skills/babysit/SKILL.md) 查看明确指定的 GitHub PR。支持一次检查、只看评审讨论，以及在限时内等待 CI 或审批。可以从一个已选 PR 识别开放的依赖栈，也可以按父 PR 在前的顺序指定成员。工具核对父子分支和提交，并按冲突或基线变化、未解决讨论、检查失败的顺序定位阻断。观察结果同时记录 head 和 base。仓库中没有观察到检查时会明确显示，iBoard 的独立复验和合并仍有各自的门禁。
 
 一次[功能评审修复试验](../evidence/pr-review-repair-pilot.json)固定了“重命名后保留当前配置”的验收条件。在独立的六项 CLI 检查中，原始基线通过 6 项，引入故障的 PR 提交通过 4 项，修复提交通过 6 项。规划、实现、基线审查和终审各调用一次 Claude Code 与 GLM。运行证据来自本机断网 Docker；评审讨论、发布后的分支状态、回复和关闭动作使用本地模拟 GitHub。真实 GitHub 上另有一次只读反例，已解决的讨论无法创建修复任务。

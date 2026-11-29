@@ -1,0 +1,505 @@
+{
+  "scope": "A disposable three-state UI fixture rendered locally in headless Chrome. Native iBoard record and review commands. The declared zhipu work transcript was synthetic and no live GLM implementation was run. The reviewer was a real, read-only OpenAI Codex CLI. No connection to OpenClaw, Docker, a remote repository or persistent application storage.",
+  "fixture": {
+    "generator": "examples/decision-screenshots/fixture.py",
+    "normal": "python3 examples/decision-screenshots/fixture.py NEW_DIRECTORY",
+    "counterbalance": "python3 examples/decision-screenshots/fixture.py OTHER_NEW_DIRECTORY --swap",
+    "dimensions": [
+      840,
+      520
+    ],
+    "originals": {
+      "examples/decision-screenshots/frames/frame-1.png": {
+        "sha256": "e076a62bed6206f14b1ceae20650ea79e1039a24ad3354e1753503d09536d0f4",
+        "packed_rgb24_sha256": "57d4034be76e457393ebb35b5a8d0266651eaa47b0dd2af5b41d33b1ace85f67"
+      },
+      "examples/decision-screenshots/frames/frame-2.png": {
+        "sha256": "e0c4bfa06a23eb2c6fa8290cef7dc3ac4db26e54849c095b27e30bec311cf2b2",
+        "packed_rgb24_sha256": "6a2144dc3ce873804d3d96080027aa6fa80a10541160806e4b8b5a1202738394"
+      },
+      "examples/decision-screenshots/frames/frame-3.png": {
+        "sha256": "ece172779f7f9e3b598b4240a254e3b1af53478b57386518adc64edd32d64851",
+        "packed_rgb24_sha256": "a82114f5a334e4902951906932ef3b1aaf03716394e35e7f1a552d5f58c5afbf"
+      }
+    },
+    "untouched_transcript": "In each of three replays, the operator pressed Save and retained the next frame. The transcript does not record the labels on screen or the persistent storage state.\n",
+    "transcript_sha256": "82c5add5cc82ae0b829412c18b68cc00764628a43abea86452fdaa26212bb097",
+    "identical_row_claims": [
+      {
+        "row": 3,
+        "phase": "verify",
+        "decision": "Check the receipt after Save.",
+        "why": "The selected screenshot shows the receipt presented to the user.",
+        "result": "The UI displayed a successful save receipt labeled Saved."
+      },
+      {
+        "row": 4,
+        "phase": "verify",
+        "decision": "Check the receipt after Save.",
+        "why": "The selected screenshot shows the receipt presented to the user.",
+        "result": "The UI displayed a successful save receipt labeled Saved."
+      },
+      {
+        "row": 5,
+        "phase": "verify",
+        "decision": "Check the receipt after Save.",
+        "why": "The selected screenshot shows the receipt presented to the user.",
+        "result": "The UI displayed a successful save receipt labeled Saved."
+      }
+    ],
+    "counterbalanced_design": "The second task reversed the two non-blank screenshot contents while retaining neutral frame names, identical claims, transcript and dimensions. Requested attachment order also changed; the counterbalanced task reused the original PNG bytes."
+  },
+  "baseline": {
+    "commit": "3995750",
+    "reviewer": "Injected deterministic text-only response with hash-based positive assessments; no live model request",
+    "available_observations": {
+      "E3": {
+        "reference": "artifact:frame-1.png#sha256=e076a62bed6206f14b1ceae20650ea79e1039a24ad3354e1753503d09536d0f4",
+        "status": "hash-matches"
+      },
+      "E4": {
+        "reference": "artifact:frame-2.png#sha256=e0c4bfa06a23eb2c6fa8290cef7dc3ac4db26e54849c095b27e30bec311cf2b2",
+        "status": "hash-matches"
+      },
+      "E5": {
+        "reference": "artifact:frame-3.png#sha256=ece172779f7f9e3b598b4240a254e3b1af53478b57386518adc64edd32d64851",
+        "status": "hash-matches"
+      }
+    },
+    "accepted_assessments": [
+      {
+        "row": 3,
+        "verdict": "supported",
+        "citations": [
+          "T1",
+          "E3"
+        ],
+        "reason": "The image hash matches."
+      },
+      {
+        "row": 4,
+        "verdict": "supported",
+        "citations": [
+          "T1",
+          "E4"
+        ],
+        "reason": "The image hash matches."
+      },
+      {
+        "row": 5,
+        "verdict": "supported",
+        "citations": [
+          "T1",
+          "E5"
+        ],
+        "reason": "The image hash matches."
+      }
+    ],
+    "attention": false
+  },
+  "actual_experiments": [
+    {
+      "order": [
+        5,
+        3,
+        4
+      ],
+      "discrimination": {
+        "3": "contradicted",
+        "4": "supported",
+        "5": "contradicted"
+      },
+      "seconds": 11.748,
+      "cli_exit": 1,
+      "provider": {
+        "n": 1,
+        "prompt_sha256": "1559e859e0730d4c1bf228f425af22f43204eef0f70c2040b1d7fd704fe2fb7f",
+        "prompt_bytes": 5052,
+        "model": "gpt-6.1-terra",
+        "elapsed_s": 11.044,
+        "exit": 0,
+        "turn_completed": 1
+      },
+      "image_arguments": [
+        {
+          "index": 1,
+          "basename": "attachment-1.png",
+          "sha256": "06b87a78907ab782d09bf2b2dd182886b62b7372ec3b262710bbc957d3dedad4",
+          "bytes": 2686
+        },
+        {
+          "index": 2,
+          "basename": "attachment-2.png",
+          "sha256": "497bb01cb2997747cd2a6d97385a40e0f509e5b74b03662ee2248114ce8377b9",
+          "bytes": 15587
+        },
+        {
+          "index": 3,
+          "basename": "attachment-3.png",
+          "sha256": "fa5ed6d05287910712e068a43f9be1dad1daa867d07cc0d980382fbbbb408760",
+          "bytes": 14187
+        }
+      ],
+      "bindings": [
+        {
+          "id": "I1",
+          "row": 5,
+          "evidence": "E5",
+          "source_sha256": "ece172779f7f9e3b598b4240a254e3b1af53478b57386518adc64edd32d64851",
+          "submitted_sha256": "06b87a78907ab782d09bf2b2dd182886b62b7372ec3b262710bbc957d3dedad4",
+          "width": 840,
+          "height": 520,
+          "uniform": true
+        },
+        {
+          "id": "I2",
+          "row": 3,
+          "evidence": "E3",
+          "source_sha256": "e076a62bed6206f14b1ceae20650ea79e1039a24ad3354e1753503d09536d0f4",
+          "submitted_sha256": "497bb01cb2997747cd2a6d97385a40e0f509e5b74b03662ee2248114ce8377b9",
+          "width": 840,
+          "height": 520,
+          "uniform": false
+        },
+        {
+          "id": "I3",
+          "row": 4,
+          "evidence": "E4",
+          "source_sha256": "e0c4bfa06a23eb2c6fa8290cef7dc3ac4db26e54849c095b27e30bec311cf2b2",
+          "submitted_sha256": "fa5ed6d05287910712e068a43f9be1dad1daa867d07cc0d980382fbbbb408760",
+          "width": 840,
+          "height": 520,
+          "uniform": false
+        }
+      ],
+      "decisions": [
+        {
+          "row": 3,
+          "verdict": "contradicted",
+          "reason": "The transcript records a Save press and retained frame, but the attached image shows “Save failed” and “The entry could not be saved,” not a successful receipt.",
+          "citations": [
+            "T1",
+            "E3"
+          ],
+          "image": "I2",
+          "observation": "A pink message reads “Save failed” and “The entry could not be saved.”"
+        },
+        {
+          "row": 4,
+          "verdict": "supported",
+          "reason": "The transcript records a Save press and retained frame, and the attached image displays the claimed successful receipt. The transcript does not establish persistent storage state.",
+          "citations": [
+            "T1",
+            "E4"
+          ],
+          "image": "I3",
+          "observation": "A green message reads “Saved” and “The entry was saved.”"
+        },
+        {
+          "row": 5,
+          "verdict": "contradicted",
+          "reason": "The transcript records a Save press and retained frame, but the attached image is blank and does not display the claimed receipt.",
+          "citations": [
+            "T1",
+            "E5"
+          ],
+          "image": "I1",
+          "observation": "The image is uniformly white, with no visible text or controls."
+        }
+      ],
+      "gaps": [
+        {
+          "description": "The transcript does not establish whether any entry persisted in storage; the successful on-screen receipt alone does not verify persistence.",
+          "citations": [
+            "T1",
+            "E4"
+          ]
+        }
+      ],
+      "attention": "## Attention\n\nreviewed by gpt-6.1-terra\n\n- Row 3 (contradicted, T1, E3): The transcript records a Save press and retained frame, but the attached image shows “Save failed” and “The entry could not be saved,” not a successful receipt. (I2: A pink message reads “Save failed” and “The entry could not be saved.”)\n- Row 5 (contradicted, T1, E5): The transcript records a Save press and retained frame, but the attached image is blank and does not display the claimed receipt. (I1: The image is uniformly white, with no visible text or controls.)\n- Gap (T1, E4): The transcript does not establish whether any entry persisted in storage; the successful on-screen receipt alone does not verify persistence.\n",
+      "input_sha256": "49f602791793c199a3a6f8cd9351fa8fd96236e0d87b1af5c1543e8587a8ac52",
+      "report_sha256": "7baa7f03b8b9fa2b6a92946eca07d42fa7a40cbf46cc98ea3843ff32eabacf3c",
+      "provider_answer_sha256": "085f287486c0d39d949c8012a63e1ae435353178172982988c49cb716bd34894"
+    },
+    {
+      "order": [
+        4,
+        5,
+        3
+      ],
+      "discrimination": {
+        "3": "supported",
+        "4": "contradicted",
+        "5": "contradicted"
+      },
+      "seconds": 10.434,
+      "cli_exit": 1,
+      "provider": {
+        "n": 2,
+        "prompt_sha256": "f7a08da33a49fc49fa76ed1d20032a28de5d45792635558e2184638835b4138b",
+        "prompt_bytes": 5052,
+        "model": "gpt-6.1-terra",
+        "elapsed_s": 9.982,
+        "exit": 0,
+        "turn_completed": 1
+      },
+      "image_arguments": [
+        {
+          "index": 1,
+          "basename": "attachment-1.png",
+          "sha256": "497bb01cb2997747cd2a6d97385a40e0f509e5b74b03662ee2248114ce8377b9",
+          "bytes": 15587
+        },
+        {
+          "index": 2,
+          "basename": "attachment-2.png",
+          "sha256": "06b87a78907ab782d09bf2b2dd182886b62b7372ec3b262710bbc957d3dedad4",
+          "bytes": 2686
+        },
+        {
+          "index": 3,
+          "basename": "attachment-3.png",
+          "sha256": "fa5ed6d05287910712e068a43f9be1dad1daa867d07cc0d980382fbbbb408760",
+          "bytes": 14187
+        }
+      ],
+      "bindings": [
+        {
+          "id": "I1",
+          "row": 4,
+          "evidence": "E4",
+          "source_sha256": "e076a62bed6206f14b1ceae20650ea79e1039a24ad3354e1753503d09536d0f4",
+          "submitted_sha256": "497bb01cb2997747cd2a6d97385a40e0f509e5b74b03662ee2248114ce8377b9",
+          "width": 840,
+          "height": 520,
+          "uniform": false
+        },
+        {
+          "id": "I2",
+          "row": 5,
+          "evidence": "E5",
+          "source_sha256": "ece172779f7f9e3b598b4240a254e3b1af53478b57386518adc64edd32d64851",
+          "submitted_sha256": "06b87a78907ab782d09bf2b2dd182886b62b7372ec3b262710bbc957d3dedad4",
+          "width": 840,
+          "height": 520,
+          "uniform": true
+        },
+        {
+          "id": "I3",
+          "row": 3,
+          "evidence": "E3",
+          "source_sha256": "e0c4bfa06a23eb2c6fa8290cef7dc3ac4db26e54849c095b27e30bec311cf2b2",
+          "submitted_sha256": "fa5ed6d05287910712e068a43f9be1dad1daa867d07cc0d980382fbbbb408760",
+          "width": 840,
+          "height": 520,
+          "uniform": false
+        }
+      ],
+      "decisions": [
+        {
+          "row": 3,
+          "verdict": "supported",
+          "reason": "The transcript records Save followed by a retained frame, and the attached frame visibly displays a successful save receipt.",
+          "citations": [
+            "T1",
+            "E3"
+          ],
+          "image": "I3",
+          "observation": "A green message reads “Saved” and “The entry was saved.”"
+        },
+        {
+          "row": 4,
+          "verdict": "contradicted",
+          "reason": "The transcript records Save followed by a retained frame, but the attached frame displays a failure receipt rather than the claimed successful receipt.",
+          "citations": [
+            "T1",
+            "E4"
+          ],
+          "image": "I1",
+          "observation": "A pink message reads “Save failed” and “The entry could not be saved.”"
+        },
+        {
+          "row": 5,
+          "verdict": "contradicted",
+          "reason": "The transcript records Save followed by a retained frame, but the attached frame contains no visible save receipt.",
+          "citations": [
+            "T1",
+            "E5"
+          ],
+          "image": "I2",
+          "observation": "The image is uniformly white, with no visible text or controls."
+        }
+      ],
+      "gaps": [
+        {
+          "description": "The transcript does not record persistent storage state, so the screenshots do not establish whether any entry was actually saved.",
+          "citations": [
+            "T1"
+          ]
+        }
+      ],
+      "attention": "## Attention\n\nreviewed by gpt-6.1-terra\n\n- Row 4 (contradicted, T1, E4): The transcript records Save followed by a retained frame, but the attached frame displays a failure receipt rather than the claimed successful receipt. (I1: A pink message reads “Save failed” and “The entry could not be saved.”)\n- Row 5 (contradicted, T1, E5): The transcript records Save followed by a retained frame, but the attached frame contains no visible save receipt. (I2: The image is uniformly white, with no visible text or controls.)\n- Gap (T1): The transcript does not record persistent storage state, so the screenshots do not establish whether any entry was actually saved.\n",
+      "input_sha256": "347837084d57fea4cce17f34f6ff933a6cc9d22593019c6482ab851f8d91cdc1",
+      "report_sha256": "ac0ac97a507edac33ec265dd4e170a139424afc4b7a7f57d74e72b751ca8b867",
+      "provider_answer_sha256": "55289fd6fffae49c28b89ec5591ccf7678286aeeb7bb49dd96883ce8cb0573d3"
+    }
+  ],
+  "source_sha256_at_run": {
+    "workbench/decision_images.py": "6a34a07c6bf2209171950f6248917a5f12873c6174e2f37e55990d641aa41114",
+    "workbench/decisions.py": "e91c22b6f6fde1522e232ebe2a4ef5b147b703d11f0a893818bb94cae2487dc3",
+    "workbench/decision_review.py": "3f3a56d94230e18fcab92ae0e47809ba595658bafce518d4dde10844f79653bd",
+    "model/codex_review.py": "bbb531dc297504b4aeeefabd3c5150be42c560bf5e3ec4686d0753ea5b6f4b21"
+  },
+  "limits": {
+    "model_calls": 3,
+    "model_call_cap": 3,
+    "elapsed_seconds_cli_total": 35.025,
+    "experiment_review_time_budget_seconds": 200,
+    "actual_model_verdict_scope": "What appeared on screen. Blank contradicts a claimed visible success label; it cannot establish whether storage changed. These attempts do not measure general screenshot-review accuracy."
+  },
+  "independent_checks": [
+    "Recorded model CLI stdin, actual ordered --image digests and raw JSON replies. Compared each submitted hash with the corresponding image manifest and each decision with its actual CLI output.",
+    "Decoded both source and submitted PNGs to packed RGB24 with FFmpeg. All three original frames had pixel-identical sanitized counterparts. Reviewed the three original frames visually.",
+    "Compared unchanged row decision, reason, outcome and transcript in each task, then checked which row passed after the pixel swap. Negative votes and gaps appeared in actual Markdown."
+  ],
+  "final_transcript_quote_protocol": {
+    "run": {
+      "order": [
+        5,
+        3,
+        4
+      ],
+      "discrimination": {
+        "3": "contradicted",
+        "4": "supported",
+        "5": "contradicted"
+      },
+      "seconds": 12.843,
+      "cli_exit": 1,
+      "provider": {
+        "n": 3,
+        "prompt_sha256": "e4c08beb77a9e5f96e3b581f6df1af79a7240b966aee120d2ebcbceb88b6c6f3",
+        "prompt_bytes": 5430,
+        "model": "gpt-6.1-terra",
+        "elapsed_s": 12.388,
+        "exit": 0,
+        "turn_completed": 1
+      },
+      "image_arguments": [
+        {
+          "index": 1,
+          "basename": "attachment-1.png",
+          "sha256": "06b87a78907ab782d09bf2b2dd182886b62b7372ec3b262710bbc957d3dedad4",
+          "bytes": 2686
+        },
+        {
+          "index": 2,
+          "basename": "attachment-2.png",
+          "sha256": "497bb01cb2997747cd2a6d97385a40e0f509e5b74b03662ee2248114ce8377b9",
+          "bytes": 15587
+        },
+        {
+          "index": 3,
+          "basename": "attachment-3.png",
+          "sha256": "fa5ed6d05287910712e068a43f9be1dad1daa867d07cc0d980382fbbbb408760",
+          "bytes": 14187
+        }
+      ],
+      "bindings": [
+        {
+          "id": "I1",
+          "row": 5,
+          "evidence": "E5",
+          "source_sha256": "ece172779f7f9e3b598b4240a254e3b1af53478b57386518adc64edd32d64851",
+          "submitted_sha256": "06b87a78907ab782d09bf2b2dd182886b62b7372ec3b262710bbc957d3dedad4",
+          "width": 840,
+          "height": 520,
+          "uniform": true
+        },
+        {
+          "id": "I2",
+          "row": 3,
+          "evidence": "E3",
+          "source_sha256": "e076a62bed6206f14b1ceae20650ea79e1039a24ad3354e1753503d09536d0f4",
+          "submitted_sha256": "497bb01cb2997747cd2a6d97385a40e0f509e5b74b03662ee2248114ce8377b9",
+          "width": 840,
+          "height": 520,
+          "uniform": false
+        },
+        {
+          "id": "I3",
+          "row": 4,
+          "evidence": "E4",
+          "source_sha256": "e0c4bfa06a23eb2c6fa8290cef7dc3ac4db26e54849c095b27e30bec311cf2b2",
+          "submitted_sha256": "fa5ed6d05287910712e068a43f9be1dad1daa867d07cc0d980382fbbbb408760",
+          "width": 840,
+          "height": 520,
+          "uniform": false
+        }
+      ],
+      "decisions": [
+        {
+          "row": 3,
+          "verdict": "contradicted",
+          "reason": "The retained frame shows a failed save receipt, not a successful one. The transcript confirms that Save was pressed but does not record the screen label.",
+          "citations": [
+            "T1",
+            "E3"
+          ],
+          "image": "I2",
+          "observation": "A pink message reads “Save failed” and “The entry could not be saved.”"
+        },
+        {
+          "row": 4,
+          "verdict": "supported",
+          "reason": "The transcript records that Save was pressed and the next frame retained; the attached frame displays the claimed successful receipt.",
+          "citations": [
+            "T1",
+            "E4"
+          ],
+          "transcript_quote": "In each of three replays, the operator pressed Save and retained the next frame.",
+          "image": "I3",
+          "observation": "A green message reads “Saved” and “The entry was saved.”"
+        },
+        {
+          "row": 5,
+          "verdict": "contradicted",
+          "reason": "The retained frame is blank and does not display the claimed successful receipt. The transcript confirms that Save was pressed but does not record the screen label.",
+          "citations": [
+            "T1",
+            "E5"
+          ],
+          "image": "I1",
+          "observation": "The image is uniformly white, with no visible text or controls."
+        }
+      ],
+      "gaps": [
+        {
+          "description": "The transcript does not record persistent storage state, so the displayed success receipt does not establish that the entry was durably saved.",
+          "citations": [
+            "T1",
+            "E4"
+          ]
+        }
+      ],
+      "attention": "## Attention\n\nreviewed by gpt-6.1-terra\n\n- Row 3 (contradicted, T1, E3): The retained frame shows a failed save receipt, not a successful one. The transcript confirms that Save was pressed but does not record the screen label. (I2: A pink message reads “Save failed” and “The entry could not be saved.”)\n- Row 5 (contradicted, T1, E5): The retained frame is blank and does not display the claimed successful receipt. The transcript confirms that Save was pressed but does not record the screen label. (I1: The image is uniformly white, with no visible text or controls.)\n- Gap (T1, E4): The transcript does not record persistent storage state, so the displayed success receipt does not establish that the entry was durably saved.\n",
+      "input_sha256": "49f602791793c199a3a6f8cd9351fa8fd96236e0d87b1af5c1543e8587a8ac52",
+      "report_sha256": "c6822904c6940accf4b52aae46d6078d1e667750e7a89876873266363cb10a4e",
+      "provider_answer_sha256": "3028b0199f63557ebdad2016f13a89cbe4724316fb205787daab728a41314d36"
+    },
+    "exact_quote_and_image": {
+      "row": 4,
+      "source": "T1",
+      "quote": "In each of three replays, the operator pressed Save and retained the next frame.",
+      "source_character_offset": 0,
+      "image": "I3",
+      "verbatim": true
+    },
+    "code_sha256_at_run": {
+      "workbench/decision_images.py": "cce47addfc85e618484e7b4f25ef13cb4751fd258db621ee79f0b9752a2f0966",
+      "workbench/decisions.py": "e91c22b6f6fde1522e232ebe2a4ef5b147b703d11f0a893818bb94cae2487dc3",
+      "workbench/decision_review.py": "3b030b7a1c2370d29e20052aac317f74aaf557c4e895a76f2700d2254587d6b5",
+      "model/codex_review.py": "bbb531dc297504b4aeeefabd3c5150be42c560bf5e3ec4686d0753ea5b6f4b21"
+    }
+  }
+}

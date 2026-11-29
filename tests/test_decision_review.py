@@ -31,7 +31,7 @@ class DecisionReviewTests(unittest.TestCase):
         self.assertEqual(data['evidence']['E3']['observations']['runs']['gateway']['signals'],
                          [{'scratchRemoved':True}, 'GATEWAY_READY'])
         return {'decisions':[{'row':3, 'verdict':'supported', 'reason':'The runner completed.',
-                              'citations':['T1', 'E3']}], 'gaps':[]}
+                              'transcript_quote':'Reviewed the runner output', 'citations':['T1', 'E3']}], 'gaps':[]}
 
     def test_review_freezes_sources_and_records_the_distinct_vendor(self):
         other = decisions.begin(self.task)
@@ -59,6 +59,56 @@ class DecisionReviewTests(unittest.TestCase):
             decision_review.review(self.task, self.run, 'gpt-test', reviewer=changed)
         self.assertEqual(list(self.root.glob('decision-review-*.json')), [])
 
+    def test_middle_event_survives_when_the_complete_transcript_fits(self):
+        events = [{'type': 'assistant', 'text': f'Checkpoint {n}'} for n in range(21)]
+        events[10]['text'] = 'Abandoned option B after comparing the timings.'
+        decisions.retain_stage(self.task, self.run, 'repair', cli.now(), {
+            'provider': 'zhipu', 'stdout': 'Finished.', 'trace': events})
+        data, _ = decision_review._capture(self.task, self.run, None, None)
+        received = next(row['trace'] for row in data['transcript'].values() if row['phase'] == 'repair')
+        self.assertEqual(received, events)
+
+    def test_incomplete_capture_surfaces_even_when_reviewer_gives_no_flags(self):
+        decisions.retain_stage(self.task, self.run, 'repair', cli.now(), {
+            'provider': 'zhipu', 'stdout': 'Finished.', 'trace_truncated': True})
+        def reviewer(prompt, model, timeout):
+            data = json.loads(prompt.split('\n\n', 1)[-1])
+            ident = next(k for k, item in data['transcript'].items() if item['output'] == 'Reviewed the runner output')
+            return {'decisions': [{'row': 3, 'verdict': 'supported', 'reason': 'Runtime output observed.',
+                                   'transcript_quote': 'Reviewed the runner output', 'citations': [ident, 'E3']}], 'gaps': []}
+        report = decision_review.review(self.task, self.run, 'gpt-test', reviewer=reviewer)
+        self.assertTrue(report['attention'])
+        self.assertTrue(report['transcript_limits'])
+        self.assertNotIn('No flags.', decision_review.attention_markdown(report))
+
+    def test_log_failure_prefix_and_reported_excerpt_limits(self):
+        path = self.root / 'original.log'
+        text = 'The first attempt failed.\n' + 'idle\n' * 400
+        path.write_text(text)
+        decisions.record(self.task, self.run, 'observe', 'Retained the original result.', 'Check the first attempt.',
+                         decisions.artifact(self.task, path), 'Recorded.')
+        data, _ = decision_review._capture(self.task, self.run, None, None)
+        self.assertEqual(data['evidence']['E4']['text_tail'], text)
+        large = self.root / 'large.log'
+        large.write_text('x' * 17_000)
+        decisions.record(self.task, self.run, 'observe', 'Captured another result.', 'Keep its original evidence.',
+                         decisions.artifact(self.task, large), 'Recorded.')
+        def reviewer(prompt, model, timeout):
+            return {'decisions': [{'row': n, 'verdict': 'uncertain', 'reason': 'Insufficient context.',
+                                   'citations': [f'E{n}']} for n in (3, 4, 5)], 'gaps': []}
+        report = decision_review.review(self.task, self.run, 'gpt-test', reviewer=reviewer)
+        self.assertEqual(report['evidence_limits'], {'E5': 1000})
+        self.assertIn('1000 leading characters', decision_review.attention_markdown(report))
+
+    def test_invented_quote_does_not_establish_support(self):
+        def reviewer(*args):
+            result = self.reply(*args)
+            result['decisions'][0]['transcript_quote'] = 'Confirmed the screenshot had a green badge'
+            return result
+        with self.assertRaisesRegex(decisions.DecisionError, 'transcript quote'):
+            decision_review.review(self.task, self.run, 'gpt-test', reviewer=reviewer)
+        self.assertFalse(list(self.root.glob('decision-review-*.json')))
+
     def test_changed_linked_report_cannot_support_a_success_claim(self):
         parent = self.root / 'independent-review.json'
         cli.write(parent, {'verdict':'PASS','reports':{'R4':{'path':str(self.kept), 'sha256':cli.digest(self.kept)}}})
@@ -69,7 +119,7 @@ class DecisionReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(decisions.DecisionError, 'unresolved evidence'):
             decision_review._validate({
                 'decisions':[{'row':3, 'verdict':'uncertain', 'reason':'Original run unavailable.', 'citations':['E3']},
-                             {'row':4, 'verdict':'supported', 'reason':'Review claims pass.', 'citations':['E4','T1']}],
+                             {'row':4, 'verdict':'supported', 'reason':'Review claims pass.', 'transcript_quote':'Reviewed the runner output', 'citations':['E4','T1']}],
                 'gaps':[]}, data)
 
     def test_model_unavailable_requires_failed_structured_cli_error(self):
